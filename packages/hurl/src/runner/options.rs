@@ -539,6 +539,17 @@ fn eval_duration_option(
                     }
                 }
             }
+            Value::String(value) => match parse_duration(&value, default_unit) {
+                Some(millis) => millis,
+                None => {
+                    let kind = RunnerErrorKind::ExpressionInvalidType {
+                        value: format!("string <{value}>"),
+                        expecting: "positive integer with an optional unit (ms, s, m, h)"
+                            .to_string(),
+                    };
+                    return Err(RunnerError::new(expr.source_info, kind, false));
+                }
+            },
             v => {
                 let kind = RunnerErrorKind::ExpressionInvalidType {
                     value: v.repr(),
@@ -549,6 +560,27 @@ fn eval_duration_option(
         },
     };
     Ok(std::time::Duration::from_millis(millis))
+}
+
+/// Parses a duration like `3s` or `500ms` into milliseconds, using `default_unit` when there is no unit.
+fn parse_duration(value: &str, default_unit: DurationUnit) -> Option<u64> {
+    let digits_end = value
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(value.len());
+    let (number, unit) = value.split_at(digits_end);
+    let number = number.parse::<u64>().ok()?;
+    let unit = if unit.is_empty() {
+        default_unit
+    } else {
+        unit.parse::<DurationUnit>().ok()?
+    };
+    let factor = match unit {
+        DurationUnit::MilliSecond => 1,
+        DurationUnit::Second => 1000,
+        DurationUnit::Minute => 1000 * 60,
+        DurationUnit::Hour => 1000 * 60 * 60,
+    };
+    number.checked_mul(factor)
 }
 
 /// Evaluates a variable, using a set of `variables`.
@@ -691,5 +723,40 @@ mod tests {
             .unwrap(),
             std::time::Duration::from_millis(10)
         );
+    }
+
+    #[test]
+    fn test_eval_duration_option_string_with_unit() {
+        let mut variables = VariableSet::default();
+        for (value, millis) in [
+            ("3s", 3000),
+            ("500ms", 500),
+            ("2m", 120_000),
+            ("1h", 3_600_000),
+            ("10", 10),
+        ] {
+            variables.insert("retry".to_string(), Value::String(value.to_string()));
+            assert_eq!(
+                eval_duration_option(
+                    &retry_option_template(),
+                    &variables,
+                    DurationUnit::MilliSecond
+                )
+                .unwrap(),
+                std::time::Duration::from_millis(millis)
+            );
+        }
+
+        for value in ["3x", "s", "-1s", ""] {
+            variables.insert("retry".to_string(), Value::String(value.to_string()));
+            assert!(
+                eval_duration_option(
+                    &retry_option_template(),
+                    &variables,
+                    DurationUnit::MilliSecond
+                )
+                .is_err()
+            );
+        }
     }
 }
