@@ -30,71 +30,45 @@ gpg --import /tmp/myprivatekey.asc
 
 ```
 
-## Choose Hurl version and Ubuntu codename
+## Create PPA packaging
 
 ```
+# Choose Hurl version and Ubuntu codename
 read -e -i "" -p "Hurl version: " hurl_version
 read -e -i "" -p "Ubuntu codename: " codename
 read -s -p "Gpg passphrase: " passphrase
-```
 
-## Export gpg key
-
-```
+# Export gpg key
 mkdir -p /tmp/gpg
 chmod 777 /tmp/gpg
 gpg_keyid=$(gpg --list-keys | grep -E "^ " | tr -d ' ')
 gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export "${gpg_keyid}" > /tmp/gpg/mypublickey.asc
 gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export-secret-keys "${gpg_keyid}" > /tmp/gpg/myprivatekey.asc
 
-```
-
-## Run ubuntu container
-
-```
+# Run ubuntu container
 docker run -it --rm --env gpg_keyid="${gpg_keyid}" --env hurl_version="${hurl_version}" --env codename="${codename}" --env passphrase="${passphrase}" --env date="$(date -u "+%a, %d %b %Y %H:%M:%S")" --volume "/tmp/gpg:/tmp/gpg" ubuntu:"${codename}" bash
 
-```
-
-## Install user prerequisites and build dependencies
-
-```
+# Install user prerequisites and build dependencies
 export DEBIAN_FRONTEND=noninteractive
 apt update
 apt install -y  gpg git curl wget vim xz-utils gettext moreutils pv && \
 apt install -y pkg-config gcc libclang-dev curl libxml2-dev libssl-dev devscripts debhelper
 
-```
-
-## Import GPG key into container
-
-```
+# Import GPG key into container
 export GPG_TTY=$(tty)
 gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --import /tmp/gpg/mypublickey.asc
 gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --import /tmp/gpg/myprivatekey.asc
 
-```
-
-## Clone Hurl
-
-```
+# Clone Hurl
 rm -fr /tmp/ppa || true
 git clone --depth 1 https://github.com/Orange-OpenSource/hurl.git --branch "${hurl_version}" /tmp/ppa/hurl-"${hurl_version}"
 cd /tmp/ppa/hurl-"${hurl_version}"
 
-```
-
-## Get debian conf from master
-
-```
+# Get debian conf from master
 git clone --depth 1 https://github.com/Orange-OpenSource/hurl.git /tmp/ppa/hurl-ppa
 cp -r ../hurl-ppa/contrib/ppa/debian .
 
-```
-
-## Minimize repo
-
-```
+# Minimize repo
 rm -fr .github \
        .git \
        rustfmt.toml \
@@ -118,11 +92,7 @@ while read -r file ; do
     rm -fr $file
 done < <(find docs -type f | grep -Ev "manual/")
 
-```
-
-## Create minimized offline rust and cargo installer (because ppa workers do not have internet)
-
-```
+# Create minimized offline rust and cargo installer (because ppa workers do not have internet)
 rust_version=$(grep '^rust-version' packages/hurl/Cargo.toml | cut -f2 -d'"')
 for arch in x86_64 aarch64 ; do
 package="rust-${rust_version}-${arch}-unknown-linux-gnu"
@@ -139,11 +109,7 @@ xz -T0 -9 -v "${packagelight}.tar"
 rm -fr "${package}.tar" "${packagelight}"
 done
 
-```
-
-## Install rust and cargo
-
-```
+# Install rust and cargo
 arch=$(uname -m)
 package="rust-${rust_version}-${arch}-unknown-linux-gnu"
 packagelight="${package}-light"
@@ -154,31 +120,19 @@ rustc --version
 cargo --version
 rm -fr "${packagelight}"
 
-```
-
-## Create vendor.tar.xz (offline cargo deps)
-
-```
+# Create vendor.tar.xz (offline cargo deps)
 cargo vendor
 tar -p -c -J -f - vendor | pv > vendor.tar.xz
 rm -rf vendor
 
-```
-
-## Create debian/cargo-checksum.json
-
-```
+# Create debian/cargo-checksum.json
 cargo package --package hurl
 sum=$(sha256sum target/package/hurl-"${hurl_version}".crate | cut -d' ' -f1 | tr -d ' ')
 echo "{\"package\": \"${sum}\",\"files\": {}}" > debian/cargo-checksum.json
 cat debian/cargo-checksum.json
 rm -fr target
 
-```
-
-## Create debian/cargo_home/config and update .cargo/config
-
-```
+# Create debian/cargo_home/config and update .cargo/config
 mkdir -p debian/cargo_home
 cp Cargo.toml debian/cargo_home/config
 {
@@ -187,28 +141,17 @@ echo
 cat debian/cargo.config
 } > .cargo/config
 
-```
-
-## Create debian/changelog
-
-```
+# Create debian/changelog
 envsubst < debian/changelog.template > debian/changelog
 cat debian/changelog
 
-```
-
-## Fix debian/control for Ubuntu <24
-
-```
+# Fix debian/control for Ubuntu <24
 ubuntu_major_version=$(cat /etc/lsb-release | grep DISTRIB_RELEASE | cut -d'=' -f2 | cut -d'.' -f1)
 if [[ $ubuntu_major_version -lt 24 ]] ; then
     sed -i "s/pkgconf/pkg-config/g" debian/control
 fi
-```
 
-## Create deb package source
-
-```
+# Create deb package source
 hurl_long_version=$(head -1 debian/changelog | cut -d'(' -f2 | cut -d')' -f1)
 cd ..
 tar --exclude="hurl-${hurl_version}/debian" -c -z -f - "hurl-${hurl_version}" | pv > "hurl_${hurl_long_version}.orig.tar.gz"
@@ -216,19 +159,15 @@ cd "hurl-${hurl_version}"
 lintian -i -E --profile debian --display-info --display-experimental --suppress-tags source-is-missing
 yes | debuild -S -sa -k"${gpg_keyid}" -p"gpg --batch --passphrase ${passphrase} --pinentry-mode loopback"
 
-```
-
-## Verify deb package source
-
-```
-cd ..
-ls -l hurl_*
+# Verify deb package source
+ls -l ../hurl_*
 
 ```
 
 ## Push to PPA
 
 ```
+cd ..
 dput ppa:lepapareil/hurl hurl_*_source.changes
 
 ```
