@@ -250,7 +250,8 @@ HTTP 200
 * [Installation](#installation)
     * [Binaries Installation](#binaries-installation)
         * [Linux](#linux)
-            * [Debian / Ubuntu](#debian--ubuntu)
+            * [Debian](#debian)
+            * [Ubuntu](#ubuntu)
             * [Alpine](#alpine)
             * [Arch Linux / Manjaro](#arch-linux--manjaro)
             * [NixOS / Nix](#nixos--nix)
@@ -1612,9 +1613,9 @@ $ curl --silent --location https://github.com/Orange-OpenSource/hurl/releases/do
 $ export PATH=$INSTALL_DIR/hurl-$VERSION-x86_64-unknown-linux-gnu/bin:$PATH
 ```
 
-#### Debian / Ubuntu
+#### Debian
 
-For Debian >=12 / Ubuntu 22.04 and 24.04, Hurl can be installed using a binary .deb file provided in each Hurl release.
+For Debian >=12, Hurl can be installed using the binary .deb file provided in each Hurl release:
 
 ```shell
 $ VERSION=8.1.0
@@ -1622,18 +1623,31 @@ $ curl --location --remote-name https://github.com/Orange-OpenSource/hurl/releas
 $ sudo apt update && sudo apt install ./hurl_${VERSION}_amd64.deb
 ```
 
-For Ubuntu 26.04, Hurl can be installed using `apt` (the version may be different from the latest available one):
+#### Ubuntu
 
-```shell
-$ sudo apt update && sudo apt install hurl
-```
-
-For Ubuntu 22.04 and 24.04, Hurl can be installed from `ppa:lepapareil/hurl`
+For Ubuntu 22.04 and Ubuntu 24.04, Hurl can be installed using the binary .deb file provided in each Hurl release:
 
 ```shell
 $ VERSION=8.1.0
+$ curl --location --remote-name https://github.com/Orange-OpenSource/hurl/releases/download/$VERSION/hurl_${VERSION}_amd64.deb
+$ sudo apt update && sudo apt install ./hurl_${VERSION}_amd64.deb
+```
+
+For Ubuntu 22.04, Ubuntu 24.04 and Ubuntu 26.04, Hurl can be installed from `ppa:lepapareil/hurl`:
+
+```shell
+$ sudo apt install software-properties-common
 $ sudo apt-add-repository -y ppa:lepapareil/hurl
+$ sudo apt update
+$ VERSION=8.1.0
 $ sudo apt install hurl="${VERSION}"
+```
+
+For Ubuntu 26.04, Hurl can be installed using official apt repository but the version may be different from the latest available one:
+
+```shell
+$ sudo apt update
+$ sudo apt install hurl
 ```
 
 #### Alpine
