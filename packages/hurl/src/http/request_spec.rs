@@ -41,22 +41,6 @@ pub struct RequestSpec {
     pub implicit_content_type: Option<String>,
 }
 
-impl Default for RequestSpec {
-    fn default() -> Self {
-        RequestSpec {
-            method: Method("GET".to_string()),
-            url: Url::default(),
-            headers: HeaderVec::new(),
-            querystring: vec![],
-            form: vec![],
-            multipart: vec![],
-            cookies: vec![],
-            body: Body::Binary(vec![]),
-            implicit_content_type: None,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Method(pub String);
 

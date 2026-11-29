@@ -39,27 +39,6 @@ pub struct Certificate {
 }
 
 impl Certificate {
-    /// Creates a new instance.
-    pub fn new(
-        subject: Option<String>,
-        issuer: Option<String>,
-        start_date: Option<DateTime<Utc>>,
-        expire_date: Option<DateTime<Utc>>,
-        serial_number: Option<String>,
-        subject_alt_name: Option<String>,
-        value: Option<Pem>,
-    ) -> Self {
-        Self {
-            subject,
-            issuer,
-            start_date,
-            expire_date,
-            serial_number,
-            subject_alt_name,
-            value,
-        }
-    }
-
     /// Returns the subject attribute.
     pub fn subject(&self) -> Option<&String> {
         self.subject.as_ref()
@@ -240,9 +219,34 @@ fn parse_attribute(s: &str) -> Option<(&str, &str)> {
 }
 
 #[cfg(test)]
+impl Certificate {
+    /// Test helper to create a new instance.
+    pub fn new(
+        subject: Option<String>,
+        issuer: Option<String>,
+        start_date: Option<DateTime<Utc>>,
+        expire_date: Option<DateTime<Utc>>,
+        serial_number: Option<String>,
+        subject_alt_name: Option<String>,
+        value: Option<Pem>,
+    ) -> Self {
+        Self {
+            subject,
+            issuer,
+            start_date,
+            expire_date,
+            serial_number,
+            subject_alt_name,
+            value,
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    use super::Certificate;
     use super::*;
-    use crate::http::certificate::Certificate;
+
     use crate::http::easy_ext::CertInfo;
 
     #[test]

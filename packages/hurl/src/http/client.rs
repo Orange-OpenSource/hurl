@@ -1055,6 +1055,22 @@ mod tests {
     use crate::util::logger::LoggerOptionsBuilder;
     use crate::util::term::{Stderr, WriteMode};
 
+    impl Default for RequestSpec {
+        fn default() -> Self {
+            RequestSpec {
+                method: Method("GET".to_string()),
+                url: Url::default(),
+                headers: HeaderVec::new(),
+                querystring: vec![],
+                form: vec![],
+                multipart: vec![],
+                cookies: vec![],
+                body: Body::Binary(vec![]),
+                implicit_content_type: None,
+            }
+        }
+    }
+
     #[test]
     fn test_parse_header() {
         assert_eq!(
