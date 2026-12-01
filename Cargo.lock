@@ -737,9 +737,9 @@ dependencies = [
 
 [[package]]
 name = "libxml"
-version = "0.3.24"
+version = "0.3.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64c5ce920c89f6568a2ad2cf3e1df413ffeec42bb5bfc7c571c49708685dd42b"
+checksum = "48a60f5ff452435da957ea69c3ae7bc5389645c9c41a8ede50d24d46f8dfabe5"
 dependencies = [
  "bindgen",
  "libc",
