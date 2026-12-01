@@ -60,14 +60,6 @@ pub fn parse(reader: &mut Reader) -> ParseResult<Template> {
         let kind = ParseErrorKind::Filename;
         return Err(ParseError::new(start.pos, false, kind));
     }
-    if let Some(TemplateElement::String { source, .. }) = elements.first()
-        && source.starts_with('[')
-    {
-        let kind = ParseErrorKind::Expecting {
-            value: "filename".to_string(),
-        };
-        return Err(ParseError::new(start.pos, false, kind));
-    }
 
     let end = reader.cursor();
     let template = Template::new(None, elements, SourceInfo::new(start.pos, end.pos));

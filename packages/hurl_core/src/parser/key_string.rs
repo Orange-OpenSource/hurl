@@ -56,6 +56,9 @@ pub fn parse(reader: &mut Reader) -> ParseResult<Template> {
         };
         return Err(ParseError::new(start.pos, false, kind));
     }
+
+    // We forbid `key-string` to start with `[`, to avoid a section like `[Options]` etc...
+    // to be parsed as key string.
     if let Some(TemplateElement::String { source, .. }) = elements.first()
         && source.starts_with('[')
     {
@@ -248,12 +251,6 @@ mod tests {
         assert!(!error.recoverable);
         assert_eq!(error.pos, Pos { line: 1, column: 6 });
 
-        // key string can not start with a '[' (reserved for section)
-        let mut reader = Reader::new("[0]:");
-        let error = parse(&mut reader).err().unwrap();
-        assert!(!error.recoverable);
-        assert_eq!(reader.cursor().index, CharPos(3));
-
         let mut reader = Reader::new("\\l");
         let error = parse(&mut reader).err().unwrap();
         assert_eq!(error.pos, Pos { line: 1, column: 2 });
@@ -268,6 +265,14 @@ mod tests {
                 value: "key-string".to_string()
             }
         );
+    }
+
+    #[test]
+    fn test_key_string_start_with_bracket_error() {
+        let mut reader = Reader::new("[0]:");
+        let error = parse(&mut reader).err().unwrap();
+        assert!(!error.recoverable);
+        assert_eq!(reader.cursor().index, CharPos(3));
     }
 
     #[test]

@@ -59,14 +59,6 @@ pub fn parse(reader: &mut Reader) -> ParseResult<Template> {
         let kind = ParseErrorKind::Filename;
         return Err(ParseError::new(start.pos, false, kind));
     }
-    if let Some(TemplateElement::String { source, .. }) = elements.first()
-        && source.starts_with('[')
-    {
-        let kind = ParseErrorKind::Expecting {
-            value: "filename".to_string(),
-        };
-        return Err(ParseError::new(start.pos, false, kind));
-    }
 
     let end = reader.cursor();
     let template = Template::new(None, elements, SourceInfo::new(start.pos, end.pos));
@@ -209,6 +201,23 @@ mod tests {
             )
         );
         assert_eq!(reader.cursor().index, CharPos(10));
+    }
+
+    #[test]
+    fn test_filename_starts_with_bracket() {
+        let mut reader = Reader::new("[tmp].bin");
+        assert_eq!(
+            parse(&mut reader).unwrap(),
+            Template::new(
+                None,
+                vec![TemplateElement::String {
+                    value: "[tmp].bin".to_string(),
+                    source: "[tmp].bin".to_source()
+                }],
+                SourceInfo::new(Pos::new(1, 1), Pos::new(1, 10)),
+            )
+        );
+        assert_eq!(reader.cursor().index, CharPos(9));
     }
 
     #[test]
