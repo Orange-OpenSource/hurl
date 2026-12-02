@@ -15,12 +15,11 @@
  * limitations under the License.
  *
  */
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::ptr;
 
-use libxml::bindings::{htmlReadMemory, xmlReadMemory};
-use libxml::parser::{ParseFormat, Parser, XmlParseError};
+use libxml::parser::{Parser, ParserOptions};
 
 use super::number::Number;
 use super::value::Value;
@@ -55,7 +54,13 @@ impl Document {
             Format::Xml => Parser::default(),
         };
 
-        let Ok(doc) = parse_html_string_patched(data, &parser) else {
+        let options = ParserOptions {
+            recover: true,
+            no_error: true,
+            encoding: Some("utf-8"),
+            ..Default::default()
+        };
+        let Ok(doc) = parser.parse_string_with_options(data, options) else {
             return Err("invalid input data".to_string());
         };
 
@@ -76,57 +81,6 @@ impl Document {
             Format::Xml => true,
         };
         libxml_eval_xpath(&self.inner, expr, support_ns)
-    }
-}
-
-/// FIXME: Here are some patched functions of libxml crate.
-/// Started from libxml 2.11.1+, we have some encoding issue.
-/// See:
-/// - <https://github.com/KWARC/rust-libxml/issues/111>
-/// - <https://github.com/Orange-OpenSource/hurl/issues/1535>
-///
-/// These two functions should be removed when the issue is fixed in libxml crate.
-fn try_usize_to_i32(value: usize) -> Result<i32, XmlParseError> {
-    if cfg!(target_pointer_width = "16") || (value < i32::MAX as usize) {
-        // Cannot safely use our value comparison, but the conversion if always safe.
-        // Or, if the value can be safely represented as a 32-bit signed integer.
-        Ok(value as i32)
-    } else {
-        // Document too large, cannot parse using libxml2.
-        Err(XmlParseError::DocumentTooLarge)
-    }
-}
-
-fn parse_html_string_patched(
-    input: &str,
-    parser: &Parser,
-) -> Result<libxml::tree::Document, XmlParseError> {
-    let input_bytes: &[u8] = input.as_ref();
-    let input_ptr = input_bytes.as_ptr() as *const c_char;
-    let input_len = try_usize_to_i32(input_bytes.len())?;
-    let encoding = CString::new("utf-8").unwrap();
-    let encoding_ptr = encoding.as_ptr();
-    let url_ptr = ptr::null();
-
-    // HTML_PARSE_RECOVER | HTML_PARSE_NOERROR
-    let options = 1 + 32;
-    match parser.format {
-        ParseFormat::XML => unsafe {
-            let doc_ptr = xmlReadMemory(input_ptr, input_len, url_ptr, encoding_ptr, options);
-            if doc_ptr.is_null() {
-                Err(XmlParseError::GotNullPointer)
-            } else {
-                Ok(libxml::tree::Document::new_ptr(doc_ptr))
-            }
-        },
-        ParseFormat::HTML => unsafe {
-            let docptr = htmlReadMemory(input_ptr, input_len, url_ptr, encoding_ptr, options);
-            if docptr.is_null() {
-                Err(XmlParseError::GotNullPointer)
-            } else {
-                Ok(libxml::tree::Document::new_ptr(docptr))
-            }
-        },
     }
 }
 
