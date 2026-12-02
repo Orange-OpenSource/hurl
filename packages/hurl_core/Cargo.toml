@@ -10,7 +10,7 @@ repository = "https://github.com/Orange-OpenSource/hurl"
 
 [dependencies]
 colored = "3.1.1"
-libxml = "0.3.25"
+libxml = "0.3.27"
 regex = "1.13.2"
 
 [lints]
