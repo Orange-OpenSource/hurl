@@ -1,2 +1,2 @@
-GET https://unpkg.com/vue@3.4.27/dist/vue.global.prod.js
+GET http://localhost:8000/hello
 HTTP 200
