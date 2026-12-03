@@ -127,7 +127,7 @@ pub struct CliOptions {
     pub tls_max: Option<TlsVersion>,
     pub tls_min: Option<TlsVersion>,
     pub to_entry: Option<usize>,
-    pub unix_socket: Option<String>,
+    pub unix_socket: Option<PathBuf>,
     pub user: Option<String>,
     pub user_agent: Option<String>,
     pub variables: HashMap<String, Value>,

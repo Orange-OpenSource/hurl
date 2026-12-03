@@ -958,8 +958,10 @@ fn to_entry(arg_matches: &ArgMatches, default_value: Option<usize>) -> Option<us
         .or(default_value)
 }
 
-fn unix_socket(arg_matches: &ArgMatches, default_value: Option<String>) -> Option<String> {
-    get::<String>(arg_matches, "unix_socket").or(default_value)
+fn unix_socket(arg_matches: &ArgMatches, default_value: Option<PathBuf>) -> Option<PathBuf> {
+    get::<String>(arg_matches, "unix_socket")
+        .map(PathBuf::from)
+        .or(default_value)
 }
 
 fn user(arg_matches: &ArgMatches, default_value: Option<String>) -> Option<String> {

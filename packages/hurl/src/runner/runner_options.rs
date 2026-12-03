@@ -80,7 +80,7 @@ pub struct RunnerOptionsBuilder {
     tls_max: TlsVersion,
     tls_min: TlsVersion,
     to_entry: Option<usize>,
-    unix_socket: Option<String>,
+    unix_socket: Option<PathBuf>,
     use_cookie_store: bool,
     use_jsonpath_coercion: bool,
     user: Option<String>,
@@ -503,7 +503,7 @@ impl RunnerOptionsBuilder {
     }
 
     /// Sets the specified unix domain socket to connect through, instead of using the network.
-    pub fn unix_socket(&mut self, unix_socket: Option<String>) -> &mut Self {
+    pub fn unix_socket(&mut self, unix_socket: Option<PathBuf>) -> &mut Self {
         self.unix_socket = unix_socket;
         self
     }
@@ -702,7 +702,7 @@ pub struct RunnerOptions {
     /// Executes Hurl file to to_entry (starting at 1), ignores the remaining of the file.
     pub(crate) to_entry: Option<usize>,
     /// Sets the specified unix domain socket to connect through, instead of using the network.
-    pub(crate) unix_socket: Option<String>,
+    pub(crate) unix_socket: Option<PathBuf>,
     /// Activates the cookie support for a single file.
     pub(crate) use_cookie_store: bool,
     /// Enables/disables JSONPath coercion behavior.

@@ -333,7 +333,7 @@ pub fn get_entry_options(
             }
             OptionKind::UnixSocket(value) => {
                 let value = eval_template(value, variables)?;
-                entry_options.unix_socket = Some(value);
+                entry_options.unix_socket = Some(PathBuf::from(value));
             }
             OptionKind::User(value) => {
                 let value = eval_template(value, variables)?;

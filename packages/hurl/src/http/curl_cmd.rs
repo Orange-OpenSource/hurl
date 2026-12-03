@@ -597,7 +597,7 @@ impl ClientOptions {
         }
         if let Some(ref unix_socket) = self.unix_socket {
             args.push(Arg::plain("--unix-socket"));
-            args.push(Arg::quoted(unix_socket));
+            args.push(Arg::quoted(&unix_socket.to_string_lossy()));
         }
         if let Some(ref user) = self.user {
             args.push(Arg::plain("--user"));
@@ -802,7 +802,7 @@ mod tests {
             timeout: Duration::from_secs(10),
             tls_max: TlsVersion::Tls12,
             tls_min: TlsVersion::Tls10,
-            unix_socket: Some("/var/run/example.sock".to_string()),
+            unix_socket: Some(PathBuf::from("/var/run/example.sock")),
             use_cookie_store: true,
             user: Some("user:password".to_string()),
             user_agent: Some("my-useragent".to_string()),

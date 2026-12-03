@@ -63,7 +63,7 @@ pub struct ClientOptions {
     pub timeout: Duration,
     pub tls_max: TlsVersion,
     pub tls_min: TlsVersion,
-    pub unix_socket: Option<String>,
+    pub unix_socket: Option<PathBuf>,
     pub use_cookie_store: bool,
     pub user: Option<String>,
     pub user_agent: Option<String>,

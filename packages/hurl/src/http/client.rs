@@ -466,7 +466,7 @@ impl Client {
             self.handle.noproxy(no_proxy)?;
         }
         if let Some(unix_socket) = &options.unix_socket {
-            self.handle.unix_socket(unix_socket)?;
+            self.handle.unix_socket(&unix_socket.to_string_lossy())?;
         }
         if let Some(filename) = &options.netrc_file {
             easy_ext::netrc_file(&mut self.handle, filename)?;
@@ -1196,7 +1196,7 @@ mod tests {
             path_as_is: true,
             proxy: Some("localhost:3128".to_string()),
             no_proxy: None,
-            unix_socket: Some("/var/run/example.sock".to_string()),
+            unix_socket: Some(PathBuf::from("/var/run/example.sock")),
             user: Some("user:password".to_string()),
             user_agent: Some("my-useragent".to_string()),
             verbosity: Some(Verbosity::VeryVerbose),
