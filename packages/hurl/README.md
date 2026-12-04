@@ -159,7 +159,7 @@ To support its development, [star Hurl on GitHub]!
 [Feedback, suggestion, bugs or improvements] are welcome.
 
 ```hurl
-POST https://hurl.dev/api/feedback
+POST https://example.org/api/feedback
 {
   "name": "John Doe",
   "feedback": "Hurl is awesome!"
@@ -1835,7 +1835,7 @@ Please follow the [contrib on Windows section].
 [Blog]: https://hurl.dev/blog/
 [GitHub]: https://github.com/Orange-OpenSource/hurl
 [libcurl]: https://curl.se/libcurl/
-[star Hurl on GitHub]: https://github.com/Orange-OpenSource/hurl/stargazers
+[star Hurl on GitHub]: https://github.com/Orange-OpenSource/hurl
 [HTML]: https://hurl.dev/assets/docs/hurl-9.0.0.html.gz
 [PDF]: https://hurl.dev/assets/docs/hurl-9.0.0.pdf.gz
 [Markdown]: https://hurl.dev/assets/docs/hurl-9.0.0.md.gz
