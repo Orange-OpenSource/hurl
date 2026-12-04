@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 # Install mitmproxy standalone binaries (mitmproxy, mitmdump, mitmweb) on glibc-based Linux.
-# Alpine (musl) can't run these binaries and uses its own mitmproxy package instead.
+# Alpine (musl) can't run these binaries and installs mitmproxy from PyPI instead.
 # See <https://docs.mitmproxy.org/stable/overview/installation/>
 
 version="${MITMPROXY_VERSION:-12.3.1}"
