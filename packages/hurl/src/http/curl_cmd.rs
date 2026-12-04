@@ -304,7 +304,7 @@ fn other_options_params(
     // --output is not an option of the HTTP client, we deal with it here:
     match output {
         Some(Output::File(filename)) => {
-            let filename = context_dir.resolved_path(filename);
+            let filename = context_dir.resolved_path_from_file_root(filename);
             args.push(Arg::plain("--output"));
             args.push(Arg::plain(&filename.to_string_lossy()));
         }
@@ -434,7 +434,7 @@ impl MultipartParam {
                 content_type,
                 ..
             }) => {
-                let path = context_dir.resolved_path(Path::new(filename));
+                let path = context_dir.resolved_path_from_file_root(Path::new(filename));
                 let value = format!("@{};type={}", path.to_string_lossy(), content_type);
                 format!("{name}={value}")
             }
@@ -448,7 +448,7 @@ impl Body {
             Body::Text(s) => Arg::quoted(s.as_str()),
             Body::Binary(bytes) => Arg::Bytes(bytes.clone()),
             Body::File(_, filename) => {
-                let path = context_dir.resolved_path(Path::new(filename));
+                let path = context_dir.resolved_path_from_file_root(Path::new(filename));
                 Arg::quoted(&format!("@{}", path.to_string_lossy()))
             }
         }

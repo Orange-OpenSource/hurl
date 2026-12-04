@@ -78,7 +78,7 @@ pub fn eval_file(
         let kind = RunnerErrorKind::UnauthorizedFileAccess { path };
         return Err(RunnerError::new(filename.source_info, kind, false));
     }
-    let resolved_file = context_dir.resolved_path(&path);
+    let resolved_file = context_dir.resolved_path_from_file_root(&path);
     match std::fs::read(resolved_file) {
         Ok(value) => Ok(value),
         Err(_) => {

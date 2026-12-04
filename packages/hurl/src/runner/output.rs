@@ -73,7 +73,7 @@ impl Output {
                     let error = RunnerError::new(source_info, kind, false);
                     return Err(error);
                 }
-                let path = context_dir.resolved_path(&filename);
+                let path = context_dir.resolved_path_from_file_root(&filename);
                 Output::File(path)
             }
         };

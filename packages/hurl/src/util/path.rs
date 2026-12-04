@@ -50,7 +50,7 @@ impl ContextDir {
     }
 
     /// Returns a path (absolute or relative), given a filename.
-    pub fn resolved_path(&self, filename: &Path) -> PathBuf {
+    pub fn resolved_path_from_file_root(&self, filename: &Path) -> PathBuf {
         self.file_root.join(filename)
     }
 
@@ -58,7 +58,7 @@ impl ContextDir {
     /// This method is used to check if a local file can be included in POST request or if a
     /// response can be outputted to a given file when using `output` option in \[Options\] sections.
     pub fn is_access_allowed(&self, filename: &Path) -> bool {
-        let file = self.resolved_path(filename);
+        let file = self.resolved_path_from_file_root(filename);
         let absolute_file = self.current_dir.join(file);
         let absolute_file_root = self.current_dir.join(&self.file_root);
         is_descendant(absolute_file.as_path(), absolute_file_root.as_path())
