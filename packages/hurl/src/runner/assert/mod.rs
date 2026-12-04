@@ -275,9 +275,10 @@ pub mod tests {
     #[test]
     fn test_eval() {
         let variables = VariableSet::new();
+        let base_dir = Path::new("/home");
         let current_dir = Path::new("/home");
         let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         let mut cache = BodyCache::new();
         assert_eq!(
             eval_explicit_assert(

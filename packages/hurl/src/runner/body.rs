@@ -120,9 +120,10 @@ mod tests {
         });
 
         let variables = VariableSet::new();
+        let base_dir = Path::new("/my_home");
         let current_dir = Path::new("/my_home");
         let file_root = Path::new("");
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         assert_eq!(
             eval_bytes(&bytes, &variables, &context_dir).unwrap(),
             http::Body::File(b"Hello World!".to_vec(), "tests/data.bin".to_string())
@@ -152,9 +153,10 @@ mod tests {
 
         let variables = VariableSet::new();
 
+        let base_dir = Path::new("/my_home");
         let current_dir = Path::new("/my_home");
         let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         let error = eval_bytes(&bytes, &variables, &context_dir).err().unwrap();
         assert_eq!(
             error.kind,

@@ -129,9 +129,10 @@ mod tests {
             comment: None,
             newline: whitespace(),
         };
+        let base_dir = Path::new("/home");
         let current_dir = Path::new("/home");
         let file_root = Path::new("tests");
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         let variables = VariableSet::default();
         let param = eval_file_param(
             &FilenameParam {

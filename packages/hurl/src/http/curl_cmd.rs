@@ -1245,9 +1245,10 @@ mod tests {
 
     #[test]
     fn test_encode_body() {
+        let base_dir = Path::new("/tmp");
         let current_dir = Path::new("/tmp");
         let file_root = Path::new("/tmp");
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         assert_eq!(
             Body::Text("hello".to_string()).curl_arg(&context_dir),
             Arg::quoted("hello")

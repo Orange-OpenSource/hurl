@@ -21,11 +21,16 @@ use std::path::{Component, Path, PathBuf};
 /// Represents the contextual directories used to run a Hurl file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextDir {
-    /// The current working directory.
+    /// The base directory used to resolve relative file paths referenced inside a Hurl file
+    /// (e.g. `file,data.bin;`). Usually, it's initialized with the parent directory of the executed
+    /// Hurl file or the current directory if input file is stdin.
+    base_dir: PathBuf,
+
+    /// (Deprecated) The current working directory.
     /// If current directory is a relative path, the `is_access_allowed` method
     /// is not guaranteed to be correct.
     current_dir: PathBuf,
-    /// The file root, either inferred or explicitly positioned by the user.
+    /// (Deprecated) The file root, either inferred or explicitly positioned by the user.
     /// As a consequence, it is always defined (and can't be replaced by a `Option<PathBuf>`).
     /// It can be relative (to the current directory) or absolute.
     file_root: PathBuf,
@@ -34,6 +39,7 @@ pub struct ContextDir {
 impl Default for ContextDir {
     fn default() -> Self {
         ContextDir {
+            base_dir: PathBuf::new(),
             current_dir: PathBuf::new(),
             file_root: PathBuf::new(),
         }
@@ -42,8 +48,9 @@ impl Default for ContextDir {
 
 impl ContextDir {
     /// Returns a context directory with the given current directory and file root.
-    pub fn new(current_dir: &Path, file_root: &Path) -> ContextDir {
+    pub fn new(base_dir: &Path, current_dir: &Path, file_root: &Path) -> ContextDir {
         ContextDir {
+            base_dir: PathBuf::from(base_dir),
             current_dir: PathBuf::from(current_dir),
             file_root: PathBuf::from(file_root),
         }
@@ -155,9 +162,10 @@ mod tests {
         // $ cd /dir
         // $ hurl test.hurl
         // ```
+        let base_dir = Path::new("/dir");
         let current_dir = Path::new("/dir");
         let file_root = Path::new("");
-        let ctx = ContextDir::new(current_dir, file_root);
+        let ctx = ContextDir::new(base_dir, current_dir, file_root);
         assert!(ctx.is_access_allowed(Path::new("foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("/dir/foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
@@ -177,9 +185,10 @@ mod tests {
         // $ cd /dir
         // $ hurl --file-root /file test.hurl
         // ```
+        let base_dir = Path::new("/dir");
         let current_dir = Path::new("/dir");
         let file_root = Path::new("/file");
-        let ctx = ContextDir::new(current_dir, file_root);
+        let ctx = ContextDir::new(base_dir, current_dir, file_root);
         assert!(ctx.is_access_allowed(Path::new("foo.bin"))); // absolute path is /file/foo.bin
         assert!(ctx.is_access_allowed(Path::new("/file/foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
@@ -192,9 +201,10 @@ mod tests {
         assert!(!ctx.is_access_allowed(Path::new("../../foo.bin")));
         assert!(!ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
 
+        let base_dir = Path::new("/dir");
         let current_dir = Path::new("/dir");
         let file_root = Path::new("../file");
-        let ctx = ContextDir::new(current_dir, file_root);
+        let ctx = ContextDir::new(base_dir, current_dir, file_root);
         assert!(ctx.is_access_allowed(Path::new("foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("/file/foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
@@ -214,9 +224,10 @@ mod tests {
         // $ cd /dir
         // $ hurl a/b/test.hurl
         // ```
+        let base_dir = Path::new("/dir");
         let current_dir = Path::new("/dir");
         let file_root = Path::new("a/b");
-        let ctx = ContextDir::new(current_dir, file_root);
+        let ctx = ContextDir::new(base_dir, current_dir, file_root);
         assert!(ctx.is_access_allowed(Path::new("foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("c/foo.bin"))); // absolute path is /dir/a/b/c/foo.bin
         assert!(ctx.is_access_allowed(Path::new("/dir/a/b/foo.bin")));
@@ -232,9 +243,10 @@ mod tests {
         // $ cd /dir
         // $ hurl --file-root ../dir test.hurl
         // ```
+        let base_dir = Path::new("/dir");
         let current_dir = Path::new("/dir");
         let file_root = Path::new("../dir");
-        let ctx = ContextDir::new(current_dir, file_root);
+        let ctx = ContextDir::new(base_dir, current_dir, file_root);
         assert!(ctx.is_access_allowed(Path::new("foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("/dir/foo.bin")));
         assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));

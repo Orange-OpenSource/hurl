@@ -474,6 +474,11 @@ impl CliOptions {
         let compressed = self.compressed;
         let connect_timeout = self.connect_timeout;
         let connects_to = self.connects_to.clone();
+        let base_dir = match filename.kind() {
+            InputKind::File(path) => path.parent().unwrap(),
+            InputKind::Stdin(_) => current_dir,
+        };
+        // `file_root` is being deprecated in favor of `base_dir` and allow read/write access.
         let file_root = match &self.file_root {
             Some(f) => Path::new(f),
             None => match filename.kind() {
@@ -482,7 +487,7 @@ impl CliOptions {
             },
         };
         let color_stdout = self.color_stdout;
-        let context_dir = ContextDir::new(current_dir, file_root);
+        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         let continue_on_error = self.continue_on_error;
 
         // --cookie can be either data or input file.
