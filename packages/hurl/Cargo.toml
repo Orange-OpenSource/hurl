@@ -46,7 +46,7 @@ terminal_size = "0.4.4"
 winres = "0.1.12"
 
 [build-dependencies]
-cc = "1.11.3"
+cc = "1.12.0"
 
 [lints]
 workspace = true
