@@ -8,10 +8,11 @@ $rust_version = ((Get-Content packages/hurl/Cargo.toml) -match '^rust-version')[
 echo "rust_version=$rust_version"
 
 echo "==== get rustup-init.exe installer"
-Invoke-WebRequest -Uri "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe" -OutFile "rustup-init.exe"
+$rustup_arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+Invoke-WebRequest -Uri "https://static.rust-lang.org/rustup/dist/$rustup_arch-pc-windows-msvc/rustup-init.exe" -OutFile "rustup-init.exe"
 
 echo "==== install rust"
-Start-Process powershell ".\rustup-init.exe --default-toolchain $rust_version -y" -NoNewWindow -Wait -PassThru
+Start-Process powershell ".\rustup-init.exe --default-toolchain $rust_version-$rustup_arch-pc-windows-msvc -y" -NoNewWindow -Wait -PassThru
 
 echo "==== refresh env"
 $env:Path += ";$env:USERPROFILE\.cargo\bin"

@@ -39,10 +39,13 @@ if ($LASTEXITCODE) { Throw }
 sleep 5
 if (netstat -ano | Select-String LISTENING | Select-string 127.0.0.1:8003) {write-host -foregroundcolor Green "server-ssl-client-authent up"} else {write-host -foregroundcolor Red "server-ssl-client-authent is down" ; cat build\server-ssl-client-authent.log ; exit 1}
 
+# mitmproxy has no win-arm64 build; skip the proxy there
+if ($env:PROCESSOR_ARCHITECTURE -ne 'ARM64') {
 Get-Process -Name 'mitmdump' -ErrorAction SilentlyContinue | Stop-Process -Force
 C:\mitmproxy\mitmdump.exe --listen-host 0.0.0.0 --listen-port 3128 --ignore-hosts '^127\.0\.0\.1:800[123]$' --modify-headers '/~q/From-Proxy/Hello' --modify-headers '/~s/From-Proxy/Hello' 2>&1 | tee -Append -filepath build\proxy.log &
 if ($LASTEXITCODE) { Throw }
 sleep 5
 if (netstat -ano | Select-String LISTENING | Select-string 0.0.0.0:3128) {write-host -foregroundcolor Green "proxy is up"} else {write-host -foregroundcolor Red "proxy is down" ; cat build\proxy.log ; exit 1}
+}
 
 cd $actual_dir
