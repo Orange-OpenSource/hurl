@@ -34,7 +34,7 @@ percent-encoding = "2.3.2"
 regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["arbitrary_precision"] }
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 url = "2.5.9"
 xml = "1.4.0"
 # uuid features: lets you generate random UUIDs and use a faster (but still sufficiently random) RNG
