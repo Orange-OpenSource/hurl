@@ -251,9 +251,10 @@ fn body_params(
     //
     // In summary: if the payload is a file (@foo.bin), we must use --data-binary option in
     // order to curl to not process the data sent.
+    // A text body is sent with --data-raw so that a leading @ is not read as a file name.
     let param = match request_spec.body {
-        Body::File(_, _) => "--data-binary",
-        _ => "--data",
+        Body::Text(_) => "--data-raw",
+        Body::Binary(_) | Body::File(_, _) => "--data-binary",
     };
     args.push(Arg::plain(param));
     args.push(request_spec.body.curl_arg(context_dir));
@@ -1062,9 +1063,27 @@ mod tests {
             cmd.to_redacted_string(secrets),
             "curl \
             --header 'content-type: application/vnd.api+json' \
-            --data '{\"foo\":\"bar\"}' \
+            --data-raw '{\"foo\":\"bar\"}' \
             'http://localhost/json'"
         );
+
+        // A text body starting with @ is not a file name
+        request.body = Body::Text("@filename".to_string());
+        let cmd = CurlCmd::new(
+            &request,
+            &cookie_store,
+            &context_dir,
+            output.as_ref(),
+            &options,
+        );
+        assert_eq!(
+            cmd.to_redacted_string(secrets),
+            "curl \
+            --header 'content-type: application/vnd.api+json' \
+            --data-raw '@filename' \
+            'http://localhost/json'"
+        );
+        request.body = Body::Text("{\"foo\":\"bar\"}".to_string());
 
         // Change method
         request.method = Method("PUT".to_string());
@@ -1080,7 +1099,7 @@ mod tests {
             "curl \
             --request PUT \
             --header 'content-type: application/vnd.api+json' \
-            --data '{\"foo\":\"bar\"}' \
+            --data-raw '{\"foo\":\"bar\"}' \
             'http://localhost/json'"
         );
     }
@@ -1181,7 +1200,7 @@ mod tests {
             cmd.to_redacted_string(secrets),
             "curl \
             --header 'Content-Type: application/octet-stream' \
-            --data $'\\x01\\x02\\x03' \
+            --data-binary $'\\x01\\x02\\x03' \
             'http://localhost:8000/post-bytes'"
         );
     }
