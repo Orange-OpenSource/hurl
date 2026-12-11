@@ -15,13 +15,19 @@
  * limitations under the License.
  *
  */
-use std::collections::HashSet;
+mod lists;
+mod objects;
+mod value;
 
-use hurl_core::ast::{JsonListElement, JsonObjectElement, JsonValue, JsonValueKind, SourceInfo};
+use hurl_core::ast::{JsonValue, JsonValueKind, SourceInfo};
 
 use crate::runner::expr;
 use crate::runner::template::eval_template;
-use crate::runner::{Number, RunnerError, Value, VariableSet};
+use crate::runner::{RunnerError, Value, VariableSet};
+
+use lists::compare_lists;
+use objects::compare_objects;
+use value::{value_from_expected, value_from_json};
 
 /// Represents a mismatch between an expected and actual JSON value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,71 +60,6 @@ pub enum MismatchKind {
     MissingElement { expected: Value },
     /// An element of the actual array is absent from the expected array.
     UnexpectedElement { actual: Value },
-}
-
-fn number_from_str(number: &str) -> Number {
-    if number.contains(['.', 'e', 'E']) {
-        return Number::Float(
-            number
-                .parse::<f64>()
-                .expect("JSON number is representable as f64"),
-        );
-    }
-
-    if let Ok(number) = number.parse::<i64>() {
-        Number::Integer(number)
-    } else {
-        Number::BigInteger(number.to_string())
-    }
-}
-
-fn value_from_json(value: &serde_json::Value) -> Value {
-    match value {
-        serde_json::Value::Null => Value::Null,
-        serde_json::Value::Bool(value) => Value::Bool(*value),
-        serde_json::Value::Number(value) => Value::Number(number_from_str(&value.to_string())),
-        serde_json::Value::String(value) => Value::String(value.clone()),
-        serde_json::Value::Array(values) => {
-            Value::List(values.iter().map(value_from_json).collect())
-        }
-        serde_json::Value::Object(values) => Value::Object(
-            values
-                .iter()
-                .map(|(key, value)| (key.clone(), value_from_json(value)))
-                .collect(),
-        ),
-    }
-}
-
-fn value_from_expected(
-    expected: &JsonValue,
-    variables: &VariableSet,
-) -> Result<Value, RunnerError> {
-    let value = match expected.kind() {
-        JsonValueKind::Placeholder(placeholder) => expr::eval(&placeholder.expr, variables)?,
-        JsonValueKind::String(template) => Value::String(eval_template(template, variables)?),
-        JsonValueKind::Number(number) => Value::Number(number_from_str(number)),
-        JsonValueKind::Boolean(value) => Value::Bool(*value),
-        JsonValueKind::Null => Value::Null,
-        JsonValueKind::List { elements, .. } => Value::List(
-            elements
-                .iter()
-                .map(|element| value_from_expected(&element.value, variables))
-                .collect::<Result<_, _>>()?,
-        ),
-        JsonValueKind::Object { elements, .. } => Value::Object(
-            elements
-                .iter()
-                .map(|element| {
-                    Ok((
-                        eval_template(&element.name, variables)?,
-                        value_from_expected(&element.value, variables)?,
-                    ))
-                })
-                .collect::<Result<_, RunnerError>>()?,
-        ),
-    };
-    Ok(value)
 }
 
 fn mismatch(
@@ -233,106 +174,14 @@ pub fn compare(
     Ok(mismatches)
 }
 
-/// Compares two objects key by key
-///
-/// Missing keys and value mismatches are reported first,
-/// then keys present only in the actual object.
-fn compare_objects(
-    path: &str,
-    expected_elements: &[JsonObjectElement],
-    actual_elements: &serde_json::Map<String, serde_json::Value>,
-    source_info: SourceInfo,
-    variables: &VariableSet,
-) -> Result<Vec<Mismatch>, RunnerError> {
-    let mut mismatches = vec![];
-    let mut expected_keys = HashSet::new();
-    for expected_element in expected_elements {
-        let key = eval_template(&expected_element.name, variables)?;
-        let key_path = format!("{path}.{key}");
-        match actual_elements.get(&key) {
-            Some(actual_value) => mismatches.extend(compare(
-                &key_path,
-                &expected_element.value,
-                actual_value,
-                variables,
-            )?),
-            None => mismatches.push(Mismatch::new(
-                key_path,
-                expected_element.name.source_info,
-                MismatchKind::MissingKey {
-                    expected: value_from_expected(&expected_element.value, variables)?,
-                },
-            )),
-        }
-        expected_keys.insert(key);
-    }
-    for (key, actual_value) in actual_elements {
-        if !expected_keys.contains(key) {
-            mismatches.push(Mismatch::new(
-                format!("{path}.{key}"),
-                source_info,
-                MismatchKind::UnexpectedKey {
-                    actual: value_from_json(actual_value),
-                },
-            ));
-        }
-    }
-    Ok(mismatches)
-}
-
-/// Compares two arrays element by element
-/// and stops at the first different item
-///
-/// A different item is:
-/// - either a value mismatch
-/// - an element missing from the actual array (located on the expected element)
-/// - an unexpected actual element (located on the expected array)
-fn compare_lists(
-    path: &str,
-    expected_elements: &[JsonListElement],
-    actual_elements: &[serde_json::Value],
-    source_info: SourceInfo,
-    variables: &VariableSet,
-) -> Result<Vec<Mismatch>, RunnerError> {
-    let count = expected_elements.len().max(actual_elements.len());
-    for index in 0..count {
-        let element_path = format!("{path}[{index}]");
-        let mismatches = match (expected_elements.get(index), actual_elements.get(index)) {
-            (Some(expected_element), Some(actual_element)) => compare(
-                &element_path,
-                &expected_element.value,
-                actual_element,
-                variables,
-            )?,
-            (Some(expected_element), None) => vec![Mismatch::new(
-                element_path,
-                *expected_element.value.source_info(),
-                MismatchKind::MissingElement {
-                    expected: value_from_expected(&expected_element.value, variables)?,
-                },
-            )],
-            (None, Some(actual_element)) => vec![Mismatch::new(
-                element_path,
-                source_info,
-                MismatchKind::UnexpectedElement {
-                    actual: value_from_json(actual_element),
-                },
-            )],
-            (None, None) => unreachable!("index is below the longest array length"),
-        };
-        if !mismatches.is_empty() {
-            return Ok(mismatches);
-        }
-    }
-    Ok(vec![])
-}
-
 #[cfg(test)]
 mod tests {
 
     use super::*;
+    use crate::runner::Number;
     use hurl_core::ast::{
-        Expr, ExprKind, Placeholder, Template, TemplateElement, Variable, Whitespace,
+        Expr, ExprKind, JsonListElement, JsonObjectElement, Placeholder, Template, TemplateElement,
+        Variable, Whitespace,
     };
     use hurl_core::reader::Pos;
     use hurl_core::types::ToSource;
