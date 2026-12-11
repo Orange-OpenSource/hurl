@@ -222,8 +222,8 @@ fn body(reader: &mut Reader) -> ParseResult<Body> {
 mod tests {
     use super::*;
     use crate::ast::{
-        Bytes, Comment, JsonListElement, JsonValue, JsonValueKind, LineTerminator, MultilineString,
-        MultilineStringKind, Template, TemplateElement, Whitespace,
+        Bytes, Comment, I64, JsonListElement, JsonValue, JsonValueKind, LineTerminator,
+        MultilineString, MultilineStringKind, Number, Template, TemplateElement, Whitespace,
     };
     use crate::reader::{CharPos, Pos};
     use crate::types::ToSource;
@@ -435,7 +435,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(2, 2), Pos::new(2, 3)),
-                                JsonValueKind::Number("1".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    1,
+                                    "1".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -443,7 +446,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(2, 4), Pos::new(2, 5)),
-                                JsonValueKind::Number("2".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    2,
+                                    "2".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -451,7 +457,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(2, 6), Pos::new(2, 7)),
-                                JsonValueKind::Number("3".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    3,
+                                    "3".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -485,7 +494,7 @@ mod tests {
             r.body.unwrap().value,
             Bytes::Json(JsonValue::new(
                 SourceInfo::new(Pos::new(2, 1), Pos::new(2, 4)),
-                JsonValueKind::Number("100".to_string()),
+                JsonValueKind::Number(Number::Integer(I64::new(100, "100".to_source()))),
             ))
         );
     }
@@ -577,7 +586,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 2), Pos::new(1, 3)),
-                                JsonValueKind::Number("1".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    1,
+                                    "1".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -585,7 +597,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 4), Pos::new(1, 5)),
-                                JsonValueKind::Number("2".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    2,
+                                    "2".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -593,7 +608,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 6), Pos::new(1, 7)),
-                                JsonValueKind::Number("3".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    3,
+                                    "3".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },

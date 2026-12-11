@@ -16,12 +16,15 @@
  *
  */
 use crate::ast::{
-    JsonListElement, JsonObjectElement, JsonValue, JsonValueKind, SourceInfo, Template,
+    Float, JsonListElement, JsonObjectElement, JsonValue, JsonValueKind, Number, SourceInfo,
+    Template,
 };
 use crate::combinator::{ParseError as ParseErrorTrait, choice, non_recover};
 use crate::reader::{Pos, Reader};
+use crate::types::ToSource;
 
 use super::error::{JsonErrorVariant, ParseError, ParseErrorKind};
+use super::number::number as parse_number;
 use super::primitives::{boolean, hex_digit, literal, try_literal};
 use super::template::{EncodedString, templatize};
 use super::{ParseResult, placeholder};
@@ -262,48 +265,26 @@ pub fn number_value(reader: &mut Reader) -> ParseResult<JsonValue> {
 }
 
 fn number_value_kind(reader: &mut Reader) -> ParseResult<JsonValueKind> {
-    let sign = match try_literal("-", reader) {
-        Err(_) => String::new(),
-        Ok(_) => "-".to_string(),
-    };
-    let int = integer(reader)?;
-    let frac = fraction(reader)?;
-    let exp = exponent(reader)?;
-    Ok(JsonValueKind::Number(format!("{sign}{int}{frac}{exp}")))
-}
-
-fn integer(reader: &mut Reader) -> ParseResult<String> {
     let start = reader.cursor();
-    match try_literal("0", reader) {
-        Err(_) => {
-            let digits = reader.read_while(|c| c.is_ascii_digit());
-            if digits.is_empty() {
-                let kind = ParseErrorKind::Expecting {
-                    value: "number".to_string(),
-                };
-                Err(ParseError::new(start.pos, true, kind))
-            } else {
-                Ok(digits)
-            }
-        }
-        Ok(_) => Ok("0".to_string()),
+    let number = parse_number(reader)?;
+    let exp = exponent(reader)?;
+    if exp.is_empty() {
+        return Ok(JsonValueKind::Number(number));
     }
-}
 
-fn fraction(reader: &mut Reader) -> ParseResult<String> {
-    match try_literal(".", reader) {
-        Ok(_) => {
-            let digits = reader.read_while(|c| c.is_ascii_digit());
-            if digits.is_empty() {
-                let kind = ParseErrorKind::Expecting {
-                    value: "digits".to_string(),
-                };
-                Err(ParseError::new(reader.cursor().pos, false, kind))
-            } else {
-                Ok(format!(".{digits}"))
-            }
+    // An exponent is only valid in JSON: the number is a float whose source includes it
+    let source = reader.read_from(start.index);
+    match source.parse::<f64>() {
+        Ok(value) => Ok(JsonValueKind::Number(Number::Float(Float::new(
+            value,
+            source.to_source(),
+        )))),
+        Err(_) => {
+            let kind = ParseErrorKind::Expecting {
+                value: "float".to_string(),
+            };
+            Err(ParseError::new(start.pos, false, kind))
         }
-        Err(_) => Ok(String::new()),
     }
 }
 
@@ -604,28 +585,6 @@ mod tests {
     }
 
     #[test]
-    fn test_integer() {
-        let mut reader = Reader::new("0");
-        assert_eq!(integer(&mut reader).unwrap(), "0".to_string());
-        assert_eq!(reader.cursor().index, CharPos(1));
-
-        let mut reader = Reader::new("123");
-        assert_eq!(integer(&mut reader).unwrap(), "123".to_string());
-        assert_eq!(reader.cursor().index, CharPos(3));
-
-        let mut reader = Reader::new("0123");
-        assert_eq!(integer(&mut reader).unwrap(), "0".to_string());
-        assert_eq!(reader.cursor().index, CharPos(1));
-    }
-
-    #[test]
-    fn test_fraction() {
-        let mut reader = Reader::new(".5");
-        assert_eq!(fraction(&mut reader).unwrap(), ".5".to_string());
-        assert_eq!(reader.cursor().index, CharPos(2));
-    }
-
-    #[test]
     fn test_exponent() {
         let mut reader = Reader::new("e2");
         assert_eq!(exponent(&mut reader).unwrap(), "e2".to_string());
@@ -890,7 +849,7 @@ mod tests {
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 4)),
-                JsonValueKind::Number("100".to_string()),
+                JsonValueKind::Number(Number::Integer(I64::new(100, "100".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(3));
@@ -900,7 +859,7 @@ mod tests {
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 6)),
-                JsonValueKind::Number("1.333".to_string()),
+                JsonValueKind::Number(Number::Float(Float::new(1.333, "1.333".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(5));
@@ -910,27 +869,43 @@ mod tests {
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 3)),
-                JsonValueKind::Number("-1".to_string()),
+                JsonValueKind::Number(Number::Integer(I64::new(-1, "-1".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(2));
 
         let mut reader = Reader::new("00");
+        let error = number_value(&mut reader).err().unwrap();
         assert_eq!(
-            number_value(&mut reader).unwrap(),
-            JsonValue::new(
-                SourceInfo::new(Pos::new(1, 1), Pos::new(1, 2)),
-                JsonValueKind::Number("0".to_string()),
-            )
+            error.kind,
+            ParseErrorKind::Expecting {
+                value: "natural".to_string()
+            }
         );
-        assert_eq!(reader.cursor().index, CharPos(1));
+        assert!(!error.recoverable);
+
+        let mut reader = Reader::new("1e");
+        let error = number_value(&mut reader).err().unwrap();
+        assert_eq!(
+            error.kind,
+            ParseErrorKind::Expecting {
+                value: "float".to_string()
+            }
+        );
+        assert!(!error.recoverable);
+
+        let mut reader = Reader::new("-99999999999999999999");
+        assert_eq!(
+            number_value(&mut reader).unwrap().kind(),
+            &JsonValueKind::Number(Number::BigInteger("-99999999999999999999".to_string()))
+        );
 
         let mut reader = Reader::new("1e0");
         assert_eq!(
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 4)),
-                JsonValueKind::Number("1e0".to_string()),
+                JsonValueKind::Number(Number::Float(Float::new(1.0, "1e0".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(3));
@@ -940,7 +915,7 @@ mod tests {
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 6)),
-                JsonValueKind::Number("1e005".to_string()),
+                JsonValueKind::Number(Number::Float(Float::new(1e5, "1e005".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(5));
@@ -950,7 +925,7 @@ mod tests {
             number_value(&mut reader).unwrap(),
             JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 7)),
-                JsonValueKind::Number("1e-005".to_string()),
+                JsonValueKind::Number(Number::Float(Float::new(1e-5, "1e-005".to_source()))),
             )
         );
         assert_eq!(reader.cursor().index, CharPos(6));
@@ -975,7 +950,7 @@ mod tests {
         assert_eq!(
             error.kind,
             ParseErrorKind::Expecting {
-                value: "digits".to_string()
+                value: "decimal digits".to_string()
             }
         );
         assert!(!error.recoverable);

@@ -76,7 +76,8 @@ fn string_bytes(reader: &mut Reader) -> ParseResult<Bytes> {
 #[cfg(test)]
 mod tests {
     use crate::ast::{
-        JsonListElement, JsonValue, JsonValueKind, SourceInfo, Template, TemplateElement,
+        I64, JsonListElement, JsonValue, JsonValueKind, Number, SourceInfo, Template,
+        TemplateElement,
     };
     use crate::parser::ParseErrorKind;
     use crate::reader::{CharPos, Pos};
@@ -98,7 +99,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 2), Pos::new(1, 3)),
-                                JsonValueKind::Number("1".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    1,
+                                    "1".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -106,7 +110,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 4), Pos::new(1, 5)),
-                                JsonValueKind::Number("2".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    2,
+                                    "2".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -114,7 +121,10 @@ mod tests {
                             space0: String::new(),
                             value: JsonValue::new(
                                 SourceInfo::new(Pos::new(1, 6), Pos::new(1, 7)),
-                                JsonValueKind::Number("3".to_string()),
+                                JsonValueKind::Number(Number::Integer(I64::new(
+                                    3,
+                                    "3".to_source()
+                                ))),
                             ),
                             space1: String::new(),
                         },
@@ -218,7 +228,7 @@ mod tests {
             json_bytes(&mut reader).unwrap(),
             Bytes::Json(JsonValue::new(
                 SourceInfo::new(Pos::new(1, 1), Pos::new(1, 4)),
-                JsonValueKind::Number("100".to_string()),
+                JsonValueKind::Number(Number::Integer(I64::new(100, "100".to_source()))),
             ))
         );
     }

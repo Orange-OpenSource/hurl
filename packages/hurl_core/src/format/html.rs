@@ -353,8 +353,8 @@ impl Visitor for HtmlFormatter {
 mod tests {
     use crate::ast::visit::Visitor;
     use crate::ast::{
-        JsonObjectElement, JsonValue, JsonValueKind, MultilineString, MultilineStringKind,
-        SourceInfo, Template, TemplateElement, Whitespace,
+        I64, JsonObjectElement, JsonValue, JsonValueKind, MultilineString, MultilineStringKind,
+        Number, SourceInfo, Template, TemplateElement, Whitespace,
     };
     use crate::format::html::HtmlFormatter;
     use crate::reader::Pos;
@@ -419,7 +419,10 @@ mod tests {
                 ),
                 space1: String::new(),
                 space2: " ".to_string(),
-                value: json_value(JsonValueKind::Number("1".to_string())),
+                value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                    1,
+                    "1".to_source(),
+                )))),
                 space3: "\n".to_string(),
             }],
         });

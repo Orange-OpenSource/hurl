@@ -19,7 +19,7 @@ mod lists;
 mod objects;
 mod value;
 
-use hurl_core::ast::{JsonValue, JsonValueKind, SourceInfo};
+use hurl_core::ast::{JsonValue, JsonValueKind, Number, SourceInfo};
 
 use crate::runner::expr;
 use crate::runner::template::eval_template;
@@ -97,9 +97,13 @@ pub fn compare(
     let mismatches = match (expected.kind(), actual) {
         (JsonValueKind::Number(expected_number), serde_json::Value::Number(actual_number)) => {
             // TODO: avoid f64 equality
-            let expected_number_value = expected_number
-                .parse::<f64>()
-                .expect("expected number is valid JSON");
+            let expected_number_value = match expected_number {
+                Number::Float(value) => value.as_f64(),
+                Number::Integer(value) => value.as_i64() as f64,
+                Number::BigInteger(value) => {
+                    value.parse::<f64>().expect("expected number is valid JSON")
+                }
+            };
             let actual_number_value = actual_number
                 .as_f64()
                 .expect("actual JSON number is representable as f64");
@@ -179,18 +183,26 @@ mod tests {
 
     use super::*;
     use crate::runner::Number;
+    use hurl_core::ast;
     use hurl_core::ast::{
-        Expr, ExprKind, JsonListElement, JsonObjectElement, Placeholder, Template, TemplateElement,
-        Variable, Whitespace,
+        Expr, ExprKind, Float, I64, JsonListElement, JsonObjectElement, Placeholder, Template,
+        TemplateElement, Variable, Whitespace,
     };
     use hurl_core::reader::Pos;
     use hurl_core::types::ToSource;
 
-    fn json_number(number: &str) -> JsonValue {
-        JsonValue::new(
-            SourceInfo::new(Pos::new(1, 1), Pos::new(1, 10)),
-            JsonValueKind::Number(number.to_string()),
-        )
+    fn json_integer(value: i64) -> JsonValue {
+        json_value(JsonValueKind::Number(ast::Number::Integer(I64::new(
+            value,
+            value.to_string().to_source(),
+        ))))
+    }
+
+    fn json_float(value: f64) -> JsonValue {
+        json_value(JsonValueKind::Number(ast::Number::Float(Float::new(
+            value,
+            format!("{value:?}").to_source(),
+        ))))
     }
 
     fn json_value(kind: JsonValueKind) -> JsonValue {
@@ -301,7 +313,7 @@ mod tests {
     fn test_compare_object() {
         let variables = VariableSet::new();
         let expected = json_object(vec![
-            ("id", json_number("1")),
+            ("id", json_integer(1)),
             ("enabled", json_value(JsonValueKind::Boolean(true))),
         ]);
 
@@ -382,7 +394,7 @@ mod tests {
     #[test]
     fn test_compare_list() {
         let variables = VariableSet::new();
-        let expected = json_list(vec![json_number("1"), json_number("2")]);
+        let expected = json_list(vec![json_integer(1), json_integer(2)]);
 
         assert!(
             compare("$.ids", &expected, &serde_json::json!([1, 2]), &variables)
@@ -514,7 +526,7 @@ mod tests {
         let variables = VariableSet::new();
 
         // Expected object, actual list
-        let expected = json_object(vec![("id", json_number("1"))]);
+        let expected = json_object(vec![("id", json_integer(1))]);
         assert_eq!(
             compare("$", &expected, &serde_json::json!([1]), &variables).unwrap(),
             vec![Mismatch::new(
@@ -531,7 +543,7 @@ mod tests {
         );
 
         // Expected list, actual object
-        let expected = json_list(vec![json_number("1")]);
+        let expected = json_list(vec![json_integer(1)]);
         assert_eq!(
             compare("$", &expected, &serde_json::json!({"id": 1}), &variables).unwrap(),
             vec![Mismatch::new(
@@ -697,12 +709,12 @@ mod tests {
     fn test_compare_number_as_equal() {
         let variables = VariableSet::new();
         for (expected, actual) in [
-            ("22", serde_json::json!(22)),
-            ("1.0", serde_json::json!(1)),
-            ("1", serde_json::json!(1.0)),
+            (json_integer(22), serde_json::json!(22)),
+            (json_float(1.0), serde_json::json!(1)),
+            (json_integer(1), serde_json::json!(1.0)),
         ] {
             assert!(
-                compare("$.age", &json_number(expected), &actual, &variables)
+                compare("$.age", &expected, &actual, &variables)
                     .unwrap()
                     .is_empty()
             );
@@ -714,7 +726,7 @@ mod tests {
         assert_eq!(
             compare(
                 "$.age",
-                &json_number("20"),
+                &json_integer(20),
                 &serde_json::json!(22),
                 &VariableSet::new()
             )
@@ -731,7 +743,7 @@ mod tests {
         assert_eq!(
             compare(
                 "$.age",
-                &json_number("20.0"),
+                &json_float(20.0),
                 &serde_json::json!(22.0),
                 &VariableSet::new()
             )

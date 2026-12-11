@@ -712,9 +712,12 @@ mod tests {
         );
         assert_eq!(
             "1",
-            json_value(JsonValueKind::Number("1".to_string()))
-                .to_source()
-                .as_str()
+            json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                1,
+                "1".to_source()
+            ))))
+            .to_source()
+            .as_str()
         );
         assert_eq!(
             "\"hello\"",
@@ -751,17 +754,26 @@ mod tests {
                 elements: vec![
                     JsonListElement {
                         space0: String::new(),
-                        value: json_value(JsonValueKind::Number("1".to_string())),
+                        value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                            1,
+                            "1".to_source()
+                        )))),
                         space1: String::new(),
                     },
                     JsonListElement {
                         space0: " ".to_string(),
-                        value: json_value(JsonValueKind::Number("2".to_string())),
+                        value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                            2,
+                            "2".to_source()
+                        )))),
                         space1: String::new(),
                     },
                     JsonListElement {
                         space0: " ".to_string(),
-                        value: json_value(JsonValueKind::Number("3".to_string())),
+                        value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                            3,
+                            "3".to_source()
+                        )))),
                         space1: String::new(),
                     }
                 ],
@@ -794,7 +806,10 @@ mod tests {
                     ),
                     space1: String::new(),
                     space2: " ".to_string(),
-                    value: json_value(JsonValueKind::Number("123".to_string())),
+                    value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                        123,
+                        "123".to_source()
+                    )))),
                     space3: " ".to_string(),
                 }],
             })

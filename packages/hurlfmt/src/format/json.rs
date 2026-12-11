@@ -626,7 +626,7 @@ impl ToJson for JsonValue {
     fn to_json(&self) -> JValue {
         match &self.kind() {
             JsonValueKind::Null => JValue::Null,
-            JsonValueKind::Number(s) => JValue::Number(s.to_string()),
+            JsonValueKind::Number(number) => JValue::Number(number.to_source().to_string()),
             JsonValueKind::String(s) => JValue::String(s.to_string()),
             JsonValueKind::Boolean(v) => JValue::Boolean(*v),
             JsonValueKind::List { elements, .. } => {

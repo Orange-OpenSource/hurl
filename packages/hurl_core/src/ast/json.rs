@@ -17,7 +17,7 @@
  */
 use crate::types::{SourceString, ToSource};
 
-use super::primitive::{Placeholder, SourceInfo, Template};
+use super::primitive::{Number, Placeholder, SourceInfo, Template};
 
 /// This the AST for the JSON used within Hurl (for instance in [implicit JSON body request](https://hurl.dev/docs/request.html#json-body)).
 ///
@@ -56,7 +56,7 @@ impl JsonValue {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JsonValueKind {
     Placeholder(Placeholder),
-    Number(String),
+    Number(Number),
     String(Template),
     Boolean(bool),
     List {
@@ -74,7 +74,7 @@ impl ToSource for JsonValue {
     fn to_source(&self) -> SourceString {
         match &self.kind {
             JsonValueKind::Placeholder(expr) => format!("{{{{{expr}}}}}").to_source(),
-            JsonValueKind::Number(s) => s.to_source(),
+            JsonValueKind::Number(number) => number.to_source(),
             JsonValueKind::String(template) => template.to_source(),
             JsonValueKind::Boolean(value) => {
                 if *value {

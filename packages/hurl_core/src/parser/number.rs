@@ -145,7 +145,7 @@ pub fn number(reader: &mut Reader) -> ParseResult<Number> {
                 let integer = I64::new(value, source);
                 Ok(Number::Integer(integer))
             }
-            Err(_) => Ok(Number::BigInteger(integer_digits)),
+            Err(_) => Ok(Number::BigInteger(format!("{sign}{integer_digits}"))),
         }
     }
 }

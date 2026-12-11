@@ -21,6 +21,7 @@ use hurl_core::ast::{
 };
 use hurl_core::parser::{parse_json_boolean, parse_json_null, parse_json_number};
 use hurl_core::reader::Reader;
+use hurl_core::types::ToSource;
 
 use super::error::{RunnerError, RunnerErrorKind};
 use super::expr;
@@ -37,7 +38,7 @@ pub fn eval_json_value(
 ) -> Result<String, RunnerError> {
     match &json_value.kind() {
         JsonValueKind::Null => Ok("null".to_string()),
-        JsonValueKind::Number(s) => Ok(s.clone()),
+        JsonValueKind::Number(number) => Ok(number.to_source().to_string()),
         JsonValueKind::String(template) => {
             let s = eval_json_template(template, variables)?;
             Ok(format!("\"{s}\""))
@@ -268,12 +269,15 @@ mod tests {
         );
         assert_eq!(
             eval_json_value(
-                &json_value(JsonValueKind::Number("3.14".to_string())),
+                &json_value(JsonValueKind::Number(Number::Float(Float::new(
+                    3.15,
+                    "3.15".to_source(),
+                )))),
                 &variables,
                 true,
             )
             .unwrap(),
-            "3.14".to_string()
+            "3.15".to_string()
         );
         assert_eq!(
             eval_json_value(&json_value(JsonValueKind::Boolean(false)), &variables, true).unwrap(),
@@ -327,17 +331,26 @@ mod tests {
                     elements: vec![
                         JsonListElement {
                             space0: String::new(),
-                            value: json_value(JsonValueKind::Number("1".to_string())),
+                            value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                                1,
+                                "1".to_source()
+                            )))),
                             space1: String::new(),
                         },
                         JsonListElement {
                             space0: " ".to_string(),
-                            value: json_value(JsonValueKind::Number("-2".to_string())),
+                            value: json_value(JsonValueKind::Number(Number::Integer(I64::new(
+                                -2,
+                                "-2".to_source()
+                            )))),
                             space1: String::new(),
                         },
                         JsonListElement {
                             space0: " ".to_string(),
-                            value: json_value(JsonValueKind::Number("3.0".to_string())),
+                            value: json_value(JsonValueKind::Number(Number::Float(Float::new(
+                                3.0,
+                                "3.0".to_source()
+                            )))),
                             space1: String::new(),
                         },
                     ],
