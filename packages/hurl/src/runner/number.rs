@@ -15,6 +15,7 @@
  * limitations under the License.
  *
  */
+use hurl_core::ast;
 use std::cmp::Ordering;
 use std::fmt;
 
@@ -70,6 +71,16 @@ impl From<f64> for Number {
 impl From<i64> for Number {
     fn from(value: i64) -> Self {
         Number::Integer(value)
+    }
+}
+
+impl From<&ast::Number> for Number {
+    fn from(number: &ast::Number) -> Self {
+        match number {
+            ast::Number::Float(value) => Number::Float(value.as_f64()),
+            ast::Number::Integer(value) => Number::Integer(value.as_i64()),
+            ast::Number::BigInteger(value) => Number::BigInteger(value.clone()),
+        }
     }
 }
 

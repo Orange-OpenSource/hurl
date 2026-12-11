@@ -15,7 +15,7 @@
  * limitations under the License.
  *
  */
-use hurl_core::ast::{self, JsonValue, JsonValueKind};
+use hurl_core::ast::{JsonValue, JsonValueKind};
 
 use crate::runner::expr;
 use crate::runner::template::eval_template;
@@ -62,11 +62,7 @@ pub fn value_from_expected(
     let value = match expected.kind() {
         JsonValueKind::Placeholder(placeholder) => expr::eval(&placeholder.expr, variables)?,
         JsonValueKind::String(template) => Value::String(eval_template(template, variables)?),
-        JsonValueKind::Number(number) => Value::Number(match number {
-            ast::Number::Float(value) => Number::Float(value.as_f64()),
-            ast::Number::Integer(value) => Number::Integer(value.as_i64()),
-            ast::Number::BigInteger(value) => Number::BigInteger(value.clone()),
-        }),
+        JsonValueKind::Number(number) => Value::Number(Number::from(number)),
         JsonValueKind::Boolean(value) => Value::Bool(*value),
         JsonValueKind::Null => Value::Null,
         JsonValueKind::List { elements, .. } => Value::List(

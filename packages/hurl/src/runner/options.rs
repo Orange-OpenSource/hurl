@@ -569,11 +569,7 @@ fn eval_variable_value(
 
 /// Evaluates a number.
 fn eval_number(number: &AstNumber) -> Value {
-    match number {
-        AstNumber::Float(value) => Value::Number(Number::Float(value.as_f64())),
-        AstNumber::Integer(value) => Value::Number(Number::Integer(value.as_i64())),
-        AstNumber::BigInteger(value) => Value::Number(Number::BigInteger(value.clone())),
-    }
+    Value::Number(Number::from(number))
 }
 
 #[cfg(test)]
