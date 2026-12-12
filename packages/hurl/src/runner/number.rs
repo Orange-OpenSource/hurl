@@ -84,6 +84,22 @@ impl From<&ast::Number> for Number {
     }
 }
 
+impl From<&serde_json::Number> for Number {
+    fn from(number: &serde_json::Number) -> Self {
+        // With `arbitrary_precision`, `as_i64` fails for integers out of range and `is_f64` is
+        // true only for finite numbers written with a fraction or an exponent.
+        match number.as_i64() {
+            Some(value) => Number::Integer(value),
+            None if number.is_f64() => Number::Float(
+                number
+                    .as_f64()
+                    .expect("JSON number is representable as f64"),
+            ),
+            None => Number::BigInteger(number.to_string()),
+        }
+    }
+}
+
 impl Number {
     pub fn cmp_value(&self, other: &Number) -> Ordering {
         match (self, other) {

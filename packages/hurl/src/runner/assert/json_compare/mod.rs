@@ -19,11 +19,13 @@ mod lists;
 mod objects;
 mod value;
 
-use hurl_core::ast::{JsonValue, JsonValueKind, Number, SourceInfo};
+use std::cmp::Ordering;
+
+use hurl_core::ast::{JsonValue, JsonValueKind, SourceInfo};
 
 use crate::runner::expr;
 use crate::runner::template::eval_template;
-use crate::runner::{RunnerError, Value, VariableSet};
+use crate::runner::{Number, RunnerError, Value, VariableSet};
 
 use lists::compare_lists;
 use objects::compare_objects;
@@ -96,19 +98,10 @@ pub fn compare(
 ) -> Result<Vec<Mismatch>, RunnerError> {
     let mismatches = match (expected.kind(), actual) {
         (JsonValueKind::Number(expected_number), serde_json::Value::Number(actual_number)) => {
-            // TODO: avoid f64 equality
-            let expected_number_value = match expected_number {
-                Number::Float(value) => value.as_f64(),
-                Number::Integer(value) => value.as_i64() as f64,
-                Number::BigInteger(value) => {
-                    value.parse::<f64>().expect("expected number is valid JSON")
-                }
-            };
-            let actual_number_value = actual_number
-                .as_f64()
-                .expect("actual JSON number is representable as f64");
+            let expected_number = Number::from(expected_number);
+            let actual_number = Number::from(actual_number);
 
-            if expected_number_value == actual_number_value {
+            if expected_number.cmp_value(&actual_number) == Ordering::Equal {
                 vec![]
             } else {
                 vec![mismatch(path, expected, actual, variables)?]
@@ -182,7 +175,6 @@ pub fn compare(
 mod tests {
 
     use super::*;
-    use crate::runner::Number;
     use hurl_core::ast;
     use hurl_core::ast::{
         Expr, ExprKind, Float, I64, JsonListElement, JsonObjectElement, Placeholder, Template,

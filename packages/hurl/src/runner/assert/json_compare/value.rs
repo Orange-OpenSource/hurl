@@ -21,27 +21,11 @@ use crate::runner::expr;
 use crate::runner::template::eval_template;
 use crate::runner::{Number, RunnerError, Value, VariableSet};
 
-pub fn number_from_str(number: &str) -> Number {
-    if number.contains(['.', 'e', 'E']) {
-        return Number::Float(
-            number
-                .parse::<f64>()
-                .expect("JSON number is representable as f64"),
-        );
-    }
-
-    if let Ok(number) = number.parse::<i64>() {
-        Number::Integer(number)
-    } else {
-        Number::BigInteger(number.to_string())
-    }
-}
-
 pub fn value_from_json(value: &serde_json::Value) -> Value {
     match value {
         serde_json::Value::Null => Value::Null,
         serde_json::Value::Bool(value) => Value::Bool(*value),
-        serde_json::Value::Number(value) => Value::Number(number_from_str(&value.to_string())),
+        serde_json::Value::Number(value) => Value::Number(Number::from(value)),
         serde_json::Value::String(value) => Value::String(value.clone()),
         serde_json::Value::Array(values) => {
             Value::List(values.iter().map(value_from_json).collect())
