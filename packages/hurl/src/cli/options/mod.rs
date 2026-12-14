@@ -79,7 +79,7 @@ pub struct CliOptions {
     pub digest: bool,
     pub error_format: ErrorFormat,
     pub fail_with_body: bool,
-    pub file_root: Option<String>,
+    pub file_root: Option<PathBuf>,
     pub follow_location: bool,
     pub follow_location_trusted: bool,
     pub from_entry: Option<usize>,

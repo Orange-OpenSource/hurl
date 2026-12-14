@@ -456,8 +456,10 @@ fn fail_with_body(arg_matches: &ArgMatches, default_value: bool) -> bool {
     }
 }
 
-fn file_root(arg_matches: &ArgMatches, default_value: Option<String>) -> Option<String> {
-    get::<String>(arg_matches, "file_root").or(default_value)
+fn file_root(arg_matches: &ArgMatches, default_value: Option<PathBuf>) -> Option<PathBuf> {
+    get::<String>(arg_matches, "file_root")
+        .map(PathBuf::from)
+        .or(default_value)
 }
 
 fn follow_location(arg_matches: &ArgMatches, default_value: bool) -> bool {
