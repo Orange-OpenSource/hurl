@@ -15,6 +15,8 @@
  * limitations under the License.
  *
  */
+use std::str::FromStr;
+
 use crate::jsonpath::ast::literal::{Literal, Number};
 
 impl Literal {
@@ -32,7 +34,7 @@ impl Number {
     pub fn eval(&self) -> serde_json::Value {
         match self {
             Number::Integer(n) => serde_json::Number::from_i128(*n as i128).unwrap().into(),
-            Number::BigInteger(s) => serde_json::Number::from_string_unchecked(s.clone()).into(),
+            Number::BigInteger(s) => serde_json::Number::from_str(s).unwrap().into(),
             Number::Float(n) => {
                 serde_json::Value::Number(serde_json::Number::from_f64(*n).unwrap())
             }
@@ -42,8 +44,8 @@ impl Number {
 
 #[cfg(test)]
 mod tests {
-
     use crate::jsonpath::ast::literal::{Literal, Number};
+    use std::str::FromStr;
 
     #[test]
     pub fn test_number() {
@@ -52,7 +54,7 @@ mod tests {
         assert_eq!(value1, serde_json::json!(110.0));
         let value2 = Literal::Number(Number::Float(110.00000000000001)).eval();
         assert_eq!(value2, serde_json::json!(110.00000000000001));
-        assert!(value1 != value2);
+        assert_ne!(value1, value2);
 
         // integer
         let value1 = Literal::Number(Number::Integer(42)).eval();
@@ -62,9 +64,7 @@ mod tests {
         let value1 = Literal::Number(Number::BigInteger("99999999999".to_string())).eval();
         assert_eq!(
             value1,
-            serde_json::Value::Number(serde_json::Number::from_string_unchecked(
-                "99999999999".to_string()
-            ))
+            serde_json::Value::Number(serde_json::Number::from_str("99999999999").unwrap())
         );
     }
 }
