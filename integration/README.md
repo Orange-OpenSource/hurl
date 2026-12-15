@@ -15,6 +15,55 @@ Along with tests, we have an extensive integration test suite. These tests launc
 All these tests will be performed automatically in Hurl CI/CD, on various OS, for every pull request. 
 
 
+## Build Hurl and Update PATH
+
+The integration tests run the `hurl` and `hurlfmt` binaries found on your `PATH`
+(see `bin/test/test_integ.sh`, which starts with `command -v hurl`).
+If a system-installed Hurl is first on your `PATH`, the tests would exercise
+that binary instead of the one built from this checkout. Build Hurl from the
+repository root (the directory containing the workspace `Cargo.toml`) and put
+`target/debug` first on your `PATH`:
+
+```shell
+$ cd /path/to/hurl
+$ cargo build
+```
+
+`cargo build` at the repository root builds the workspace
+(`packages/hurl`, `packages/hurlfmt`, `packages/hurl_core`) and produces
+`target/debug/hurl` and `target/debug/hurlfmt`.
+
+### Unix (Linux and macOS)
+
+While still in the repository root, prepend `target/debug` to `PATH`
+(`$PWD` is the repository root in this example; use the absolute path to
+`target/debug` if you have changed directory since building):
+
+```shell
+$ export PATH="$PWD/target/debug:$PATH"
+$ which hurl
+/path/to/hurl/target/debug/hurl
+$ hurl --version
+```
+
+`which hurl` must print the `target/debug/hurl` path of this checkout, and
+`hurl --version` must run successfully, before you continue.
+
+### Windows (PowerShell)
+
+In PowerShell, from the repository root:
+
+```powershell
+cargo build
+$env:PATH = "$PWD\target\debug;$env:PATH"
+Get-Command hurl
+hurl --version
+```
+
+`Get-Command hurl` must resolve to `target\debug\hurl.exe` in this checkout.
+This change only affects the current PowerShell session; repeat it in every
+new session, or add the absolute `target\debug` path to the user `PATH` permanently.
+
 ## Set up Test Local Server
 
 ### Python 3.9+
