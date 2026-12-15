@@ -15,18 +15,20 @@
  * limitations under the License.
  *
  */
-use std::thread;
+use std::path::Path;
 use std::time::Instant;
+use std::{env, thread};
 
 use chrono::Utc;
 use hurl_core::ast::{Entry, OptionKind, SourceInfo};
 use hurl_core::error::{DisplaySourceError, OutputFormat};
-use hurl_core::input::Input;
+use hurl_core::input::{Input, InputKind};
 use hurl_core::parser;
 use hurl_core::types::{Count, Index};
 
 use crate::http::{Call, Client, CredentialForwarding, FollowLocation};
 use crate::util::logger::{ErrorFormat, Logger, LoggerOptions};
+use crate::util::path::ContextDir;
 use crate::util::term::{Stderr, Stdout, WriteMode};
 
 use super::event::EventListener;
@@ -175,6 +177,11 @@ pub fn run_entries(
     let default_verbosity = logger.verbosity;
     let start = Instant::now();
     let timestamp = Utc::now().timestamp();
+    // TODO: remove the unwrap and deal with a failure to get the current dir.
+    // The current dir is checked in main (the process fails if it's not available), but library
+    // users can still hit this panic.
+    let current_dir = env::current_dir().unwrap();
+    let context_dir = new_context_dir_for(runner_options, filename, &current_dir);
 
     log_run_info(entries, runner_options, &variables, logger);
 
@@ -265,6 +272,7 @@ pub fn run_entries(
             content,
             filename,
             &mut http_client,
+            &context_dir,
             &options,
             &mut variables,
             stdout,
@@ -328,6 +336,7 @@ fn run_request(
     content: &str,
     filename: Option<&Input>,
     http_client: &mut Client,
+    context_dir: &ContextDir,
     options: &RunnerOptions,
     variables: &mut VariableSet,
     stdout: &mut Stdout,
@@ -338,7 +347,15 @@ fn run_request(
     let mut retry_count = 0;
 
     loop {
-        let mut result = entry::run(entry, current, http_client, variables, options, logger);
+        let mut result = entry::run(
+            entry,
+            current,
+            http_client,
+            variables,
+            context_dir,
+            options,
+            logger,
+        );
 
         // Check if we need to retry.
         let has_error = !result.errors.is_empty();
@@ -373,7 +390,7 @@ fn run_request(
             None
         };
         if let Some(output) = should_output {
-            write_entry_response(entry, &mut result, output, options, stdout);
+            write_entry_response(entry, &mut result, output, context_dir, options, stdout);
         }
 
         // We log eventual errors. If we're retrying, errors logs are just informative debug logs;
@@ -428,18 +445,17 @@ fn run_request(
 /// Writes this `entry_result` HTTP body response to the file `output`. This function
 /// can possibly mut this `entry_result` errors with I/O or unauthorized access errors.
 ///
-/// A context directory (through `option`) is provided to check if write access is authorized.
+/// A context directory is provided to check if write access is authorized.
 /// If there is a write error (either I/O, or unauthorized access), `content` and `input` are used
 /// to print a rich error (assert like) and `entry_result` errors are appended.
-#[allow(clippy::too_many_arguments)]
 fn write_entry_response(
     entry: &Entry,
     entry_result: &mut EntryResult,
     output: &Output,
+    context_dir: &ContextDir,
     options: &RunnerOptions,
     stdout: &mut Stdout,
 ) {
-    let context_dir = &options.context_dir;
     let source_info = get_output_source_info(entry);
 
     // Check if write access is allowed for this context dir.
@@ -509,7 +525,25 @@ fn is_success(entries: &[EntryResult]) -> bool {
     true
 }
 
-// Returns the list of options that have non-default values.
+/// Returns the context directory used to run the Hurl file `filename`.
+///
+/// The base directory is the parent directory of `filename`, or `current_dir` if the input is
+/// stdin. When `file_root` is not set in `runner_options`, the base directory is used as file root.
+fn new_context_dir_for(
+    runner_options: &RunnerOptions,
+    filename: Option<&Input>,
+    current_dir: &Path,
+) -> ContextDir {
+    let base_dir = match filename.map(Input::kind) {
+        Some(InputKind::File(path)) => path.parent().unwrap_or(current_dir),
+        Some(InputKind::Stdin(_)) | None => current_dir,
+    };
+    // `file_root` is deprecated in favor of allow read/write access.
+    let file_root = runner_options.file_root.as_deref().unwrap_or(base_dir);
+    ContextDir::new(base_dir, current_dir, file_root)
+}
+
+/// Returns the list of options that have non-default values.
 fn get_non_default_options(options: &RunnerOptions) -> Vec<(&'static str, String)> {
     let default_options = RunnerOptions::default();
 

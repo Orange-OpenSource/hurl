@@ -22,7 +22,6 @@ use hurl::http::{Call, FollowLocation, HttpVersion, Request, Response, Url};
 use hurl::runner;
 use hurl::runner::{EntryResult, HurlResult, RunnerOptionsBuilder, VariableSet};
 use hurl::util::logger::LoggerOptionsBuilder;
-use hurl::util::path::ContextDir;
 use hurl_core::input::Input;
 use hurl_core::types::Count;
 
@@ -106,7 +105,6 @@ fn simple_sample() {
         .cacert_file(None)
         .compressed(false)
         .connect_timeout(Duration::from_secs(300))
-        .context_dir(&ContextDir::default())
         .cookie_input_file(None)
         .fail_fast(false)
         .follow_location(FollowLocation::No)

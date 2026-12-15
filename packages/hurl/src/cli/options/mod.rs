@@ -28,7 +28,7 @@ mod variables_file;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -41,8 +41,7 @@ use hurl::pretty::PrettyMode;
 use hurl::runner::{Output, RunnerOptions, RunnerOptionsBuilder, Value};
 use hurl::util::logger;
 use hurl::util::logger::{LoggerOptions, LoggerOptionsBuilder};
-use hurl::util::path::ContextDir;
-use hurl_core::input::{Input, InputKind};
+use hurl_core::input::Input;
 use hurl_core::types::{BytesPerSec, Count};
 
 use crate::cli::CliError;
@@ -451,11 +450,7 @@ impl Default for CliOptions {
 
 impl CliOptions {
     /// Converts this instance of [`CliOptions`] to an instance of [`RunnerOptions`]
-    pub fn to_runner_options(
-        &self,
-        filename: &Input,
-        current_dir: &Path,
-    ) -> Result<RunnerOptions, CliError> {
+    pub fn to_runner_options(&self) -> Result<RunnerOptions, CliError> {
         let aws_sigv4 = self.aws_sigv4.clone();
         let cacert_file = self.cacert_file.clone();
         let client_cert_file = match &self.client_cert_file {
@@ -474,20 +469,10 @@ impl CliOptions {
         let compressed = self.compressed;
         let connect_timeout = self.connect_timeout;
         let connects_to = self.connects_to.clone();
-        let base_dir = match filename.kind() {
-            InputKind::File(path) => path.parent().unwrap(),
-            InputKind::Stdin(_) => current_dir,
-        };
-        // `file_root` is being deprecated in favor of `base_dir` and allow read/write access.
-        let file_root = match &self.file_root {
-            Some(f) => Path::new(f),
-            None => match filename.kind() {
-                InputKind::File(path) => path.parent().unwrap(),
-                InputKind::Stdin(_) => current_dir,
-            },
-        };
+
+        // `file_root` is being deprecated in favor of allow read/write access.
+        let file_root = self.file_root.clone();
         let color_stdout = self.color_stdout;
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
         let continue_on_error = self.continue_on_error;
 
         // --cookie can be either data or input file.
@@ -597,10 +582,10 @@ impl CliOptions {
             .connect_timeout(connect_timeout)
             .connects_to(&connects_to)
             .continue_on_error(continue_on_error)
-            .context_dir(&context_dir)
             .cookies(&cookies)
             .cookie_input_file(cookie_input_file)
             .fail_with_body(fail_with_body)
+            .file_root(file_root)
             .follow_location(follow_location)
             .from_entry(from_entry)
             .headers(headers)

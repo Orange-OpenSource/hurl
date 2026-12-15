@@ -16,7 +16,6 @@
  *
  */
 use std::cmp::min;
-use std::path::Path;
 
 use hurl::parallel::job::{Job, JobResult};
 use hurl::parallel::runner::ParallelRunner;
@@ -32,18 +31,16 @@ use crate::cli::CliError;
 use crate::cli::options::CliOptions;
 use crate::{HurlRun, cli};
 
-/// Runs Hurl `files` sequentially, given a current directory and command-line options (see
+/// Runs Hurl `files` sequentially, given command-line options (see
 /// [`crate::cli::options::CliOptions`]). This function returns a list of [`HurlRun`] results or
 /// an error.
-pub fn run_seq(
-    files: &[Input],
-    current_dir: &Path,
-    options: &CliOptions,
-) -> Result<Vec<HurlRun>, CliError> {
+pub fn run_seq(files: &[Input], options: &CliOptions) -> Result<Vec<HurlRun>, CliError> {
     let mut runs = vec![];
 
     let repeat = options.repeat.unwrap_or(Count::Finite(1));
     let queue = InputQueue::new(files, repeat);
+    let runner_options = options.to_runner_options()?;
+    let logger_options = options.to_logger_options();
 
     // When we're dumping HTTP responses, we truncate existing output file on first save, then append
     // it on subsequent write.
@@ -62,8 +59,6 @@ pub fn run_seq(
         options.secrets.iter().for_each(|(name, value)| {
             variables.insert_secret(name.clone(), value.clone());
         });
-        let runner_options = options.to_runner_options(&filename, current_dir)?;
-        let logger_options = options.to_logger_options();
 
         // Run our Hurl file now, we can only fail if there is a parsing error.
         // The parsing error is displayed in the `execute` call, that's why we gobble the error
@@ -169,7 +164,6 @@ fn print_output(
 /// an error.
 pub fn run_par(
     files: &[Input],
-    current_dir: &Path,
     options: &CliOptions,
     workers_count: usize,
 ) -> Result<Vec<HurlRun>, CliError> {
@@ -190,12 +184,13 @@ pub fn run_par(
         options.pretty,
     );
     let max_width = terminal_size::terminal_size().map(|(w, _)| w.0 as usize);
+    let runner_options = options.to_runner_options()?;
+    let logger_options = options.to_logger_options();
+
     let jobs = files
         .iter()
         .enumerate()
         .map(|(seq, input)| {
-            let runner_options = options.to_runner_options(input, current_dir)?;
-            let logger_options = options.to_logger_options();
             Ok(Job::new(
                 input,
                 seq,

@@ -87,14 +87,13 @@ fn main() -> ExitCode {
     let verbose =
         opts.verbosity == Some(Verbosity::Verbose) || opts.verbosity == Some(Verbosity::Debug);
     let base_logger = BaseLogger::new(opts.color_stderr.get(), verbose);
-    let current_dir = match env::current_dir() {
-        Ok(c) => c,
-        Err(err) => {
-            base_logger.error(&err.to_string());
-            return ExitCode::from(EXIT_ERROR_UNDEFINED);
-        }
-    };
-    let current_dir = current_dir.as_path();
+
+    // TODO: we check here that the current dir is accessible, whereas we don't strictly need it
+    // here (it's read when building the context directory, see `ContextDir::new` calls).
+    if let Err(err) = env::current_dir() {
+        base_logger.error(&err.to_string());
+        return ExitCode::from(EXIT_ERROR_UNDEFINED);
+    }
     let start = Instant::now();
 
     let runs = if opts.parallel.get() {
@@ -108,9 +107,9 @@ fn main() -> ExitCode {
         let workers_count = opts.jobs.unwrap_or(available.get());
         base_logger.debug(&format!("Parallel run using {workers_count} workers"));
 
-        run::run_par(&opts.input_files, current_dir, &opts, workers_count)
+        run::run_par(&opts.input_files, &opts, workers_count)
     } else {
-        run::run_seq(&opts.input_files, current_dir, &opts)
+        run::run_seq(&opts.input_files, &opts)
     };
     let runs = match runs {
         // Even in the presence of false assertions, `run::run_par` or `run::run_seq` return an `Ok`

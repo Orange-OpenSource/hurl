@@ -24,7 +24,6 @@ use crate::http::{
     CertFile, FollowLocation, HeaderVec, IpResolve, RequestCookie, RequestedHttpVersion, TlsVersion,
 };
 use crate::pretty::PrettyMode;
-use crate::util::path::ContextDir;
 
 use super::output::Output;
 
@@ -39,13 +38,13 @@ pub struct RunnerOptionsBuilder {
     compressed: bool,
     connect_timeout: Duration,
     connects_to: Vec<String>,
-    context_dir: ContextDir,
     continue_on_error: bool,
     cookies: Vec<RequestCookie>,
     cookie_input_file: Option<PathBuf>,
     delay: Duration,
     digest: bool,
     fail_with_body: bool,
+    file_root: Option<PathBuf>,
     follow_location: FollowLocation,
     from_entry: Option<usize>,
     headers: HeaderVec,
@@ -99,13 +98,13 @@ impl Default for RunnerOptionsBuilder {
             compressed: false,
             connect_timeout: Duration::from_secs(300),
             connects_to: vec![],
-            context_dir: ContextDir::default(),
             continue_on_error: false,
             cookies: vec![],
             cookie_input_file: None,
             delay: Duration::from_millis(0),
             digest: false,
             fail_with_body: false,
+            file_root: None,
             follow_location: FollowLocation::default(),
             from_entry: None,
             headers: HeaderVec::new(),
@@ -232,9 +231,11 @@ impl RunnerOptionsBuilder {
 
     /// Sets root file system to import files in Hurl.
     ///
-    /// This is used for both files in multipart form data and request body.
-    pub fn context_dir(&mut self, context_dir: &ContextDir) -> &mut Self {
-        self.context_dir = context_dir.clone();
+    /// This is used for files in multipart form data, request body and response output.
+    /// When `None`, the parent directory of the Hurl file is used (or the current directory if the
+    /// input is stdin).
+    pub fn file_root(&mut self, file_root: Option<PathBuf>) -> &mut Self {
+        self.file_root = file_root;
         self
     }
 
@@ -544,12 +545,12 @@ impl RunnerOptionsBuilder {
             connect_timeout: self.connect_timeout,
             connects_to: self.connects_to.clone(),
             delay: self.delay,
-            context_dir: self.context_dir.clone(),
             continue_on_error: self.continue_on_error,
             cookies: self.cookies.clone(),
             cookie_input_file: self.cookie_input_file.clone(),
             digest: self.digest,
             fail_with_body: self.fail_with_body,
+            file_root: self.file_root.clone(),
             follow_location: self.follow_location,
             from_entry: self.from_entry,
             headers: self.headers.clone(),
@@ -619,10 +620,6 @@ pub struct RunnerOptions {
     pub(crate) connect_timeout: Duration,
     /// Sets hosts mappings.
     pub(crate) connects_to: Vec<String>,
-    /// Sets delay (timeout) before the request.
-    pub(crate) delay: Duration,
-    /// Sets root file system to import files in Hurl.
-    pub(crate) context_dir: ContextDir,
     /// Sets stopping or continuing executing requests to the end of the Hurl file even when an error occurs.
     pub(crate) continue_on_error: bool,
     /// Add cookies for all requests. These cookies are not domain scoped and can be stripped on
@@ -630,10 +627,15 @@ pub struct RunnerOptions {
     pub(crate) cookies: Vec<RequestCookie>,
     /// Reads cookies from this file (using the Netscape cookie file format).
     pub(crate) cookie_input_file: Option<PathBuf>,
+    /// Sets delay (timeout) before the request.
+    pub(crate) delay: Duration,
     /// Enables HTTP Digest authentication.
     pub(crate) digest: bool,
     /// Outputs response body on standard output if there are any run errors.
     pub(crate) fail_with_body: bool,
+    /// Sets root file system to import files in Hurl. When `None`, the parent directory of the Hurl
+    /// file is used (or the current directory if the input is stdin).
+    pub(crate) file_root: Option<PathBuf>,
     /// Sets follow redirect.
     pub(crate) follow_location: FollowLocation,
     /// Executes Hurl file from from_entry (starting at 1), ignores the beginning of the file.

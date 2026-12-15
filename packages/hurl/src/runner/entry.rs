@@ -23,6 +23,7 @@ use hurl_core::types::Index;
 use crate::http;
 use crate::http::{ClientOptions, CurlCmd};
 use crate::util::logger::{Logger, Verbosity};
+use crate::util::path::ContextDir;
 use crate::util::term::WriteMode;
 
 use super::cache::BodyCache;
@@ -45,12 +46,12 @@ pub fn run(
     entry_index: Index,
     http_client: &mut http::Client,
     variables: &mut VariableSet,
+    context_dir: &ContextDir,
     runner_options: &RunnerOptions,
     logger: &mut Logger,
 ) -> EntryResult {
     let compressed = runner_options.compressed;
     let source_info = entry.source_info();
-    let context_dir = &runner_options.context_dir;
 
     // We don't allow creating secrets if the logger is immediate and verbose because, in this case,
     // network logs have already been written and may have leaked secrets before captures evaluation.
