@@ -11,18 +11,22 @@
 ```
 ########## gpg memo ##########
 
-# get <gpg_keyid>
-gpg_keyid=$(gpg --list-keys | grep -E "^ " | tr -d ' ')
+# create gpg key with (1) RSA and RSA (default), 4096 bits and launchpad mail
+gpg --full-generate-key
 
-# get <GPG-FINGERPRINT>
-gpg --fingerprint "${gpg_keyid}"
+# get <gpg_secretid>
+read -e -i "" -p "Gpg mail: " mail
+gpg_secretid=$(gpg --list-secret-keys --with-colons "${mail}" | grep -m1 ^fpr | tr -d 'fpr:')
 
-# export ascii-armored gpg public key
-gpg --armor --export "${gpg_keyid}"
+# send your key to ubuntu's key server
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys "${gpg_secretid}"
+
+# connect to launchpad, go to OpenPGP keys, then add the fingerprint
+gpg --fingerprint "${gpg_secretid}" | grep "^ " | sed "s/ *//g"
 
 # export public and private key
-gpg --armor --export "${gpg_keyid}" > /tmp/mypublickey.asc
-gpg --armor --export-secret-keys "${gpg_keyid}" > /tmp/myprivatekey.asc
+gpg --armor --export "${gpg_secretid}" > /tmp/mypublickey.asc
+gpg --armor --export-secret-keys "${gpg_secretid}" > /tmp/myprivatekey.asc
 
 # import public and private key
 gpg --import /tmp/mypublickey.asc
@@ -38,14 +42,14 @@ clear
 # Choose Hurl version and Ubuntu codename
 read -e -i "" -p "Hurl version: " hurl_version
 read -e -i "" -p "Ubuntu codename: " codename
+read -e -i "" -p "Gpg mail: " mail
 read -s -p "Gpg passphrase: " passphrase
 
 # Export gpg key
-mkdir -p /tmp/gpg
-chmod 777 /tmp/gpg
-gpg_keyid=$(gpg --list-keys | grep -E "^ " | tr -d ' ')
-gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export "${gpg_keyid}" > /tmp/gpg/mypublickey.asc
-gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export-secret-keys "${gpg_keyid}" > /tmp/gpg/myprivatekey.asc
+mkdir -m 777 -p /tmp/gpg
+gpg_secretid=$(gpg --list-secret-keys --with-colons "${mail}" | grep -m1 ^fpr | tr -d 'fpr:')
+gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export "${gpg_secretid}" > /tmp/gpg/mypublickey.asc
+gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --export-secret-keys "${gpg_secretid}" > /tmp/gpg/myprivatekey.asc
 ```
 
 ## Run ubuntu container
