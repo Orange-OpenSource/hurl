@@ -5,6 +5,7 @@
 - Go to https://launchpad.net
 - Create an account
 - Create PPA
+- Go to "Change detail" page for Hurl package and select "AMD x86-64 (amd64)" and "ARM ARMv8 (arm64)"
 - Add your GPG Public key to https://keyserver.ubuntu.com/#submitKey
 - Add your GPG public key to your PPA
 
