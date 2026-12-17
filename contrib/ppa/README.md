@@ -56,7 +56,7 @@ gpg --batch --passphrase "${passphrase}" --pinentry-mode loopback --armor --expo
 
 ```
 clear
-docker run -it --rm --env gpg_keyid="${gpg_keyid}" --env hurl_version="${hurl_version}" --env codename="${codename}" --env passphrase="${passphrase}" --env date="$(date -u "+%a, %d %b %Y %H:%M:%S")" --volume "/tmp/gpg:/tmp/gpg" ubuntu:"${codename}" bash
+docker run -it --rm --env gpg_secretid="${gpg_secretid}" --env hurl_version="${hurl_version}" --env codename="${codename}" --env passphrase="${passphrase}" --env date="$(date -u "+%a, %d %b %Y %H:%M:%S")" --volume "/tmp/gpg:/tmp/gpg" ubuntu:"${codename}" bash
 ```
 
 ## Create PPA packaging
@@ -64,6 +64,8 @@ docker run -it --rm --env gpg_keyid="${gpg_keyid}" --env hurl_version="${hurl_ve
 ```
 # Install user prerequisites and build dependencies
 export DEBIAN_FRONTEND=noninteractive
+export LANG=C.UTF-8
+export LC_ALL=C.UTF-8
 apt update
 apt install -y -qq gpg git curl wget vim xz-utils gettext moreutils pv && \
 apt install -y -qq pkg-config gcc libclang-dev curl libxml2-dev libssl-dev devscripts debhelper
@@ -171,7 +173,7 @@ cd ..
 tar --exclude="hurl-${hurl_version}/debian" -c -z -f - "hurl-${hurl_version}" | pv > "hurl_${hurl_long_version}.orig.tar.gz"
 cd "hurl-${hurl_version}"
 lintian -i -E --profile ubuntu --display-experimental --suppress-tags source-is-missing,build-depends-on-build-essential-package-without-using-version
-yes | debuild -S -sa -k"${gpg_keyid}" -p"gpg --batch --passphrase ${passphrase} --pinentry-mode loopback"
+yes | debuild -S -sa -k"${gpg_secretid}" -p"gpg --batch --passphrase ${passphrase} --pinentry-mode loopback"
 
 # Verify deb package source
 ls -l ../hurl_*
