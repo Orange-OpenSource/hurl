@@ -409,6 +409,8 @@ mod tests {
     use hurl_core::reader::Pos;
 
     use self::super::super::{assert, capture};
+    use std::path::Path;
+
     use super::*;
     use crate::runner::Number;
 
@@ -463,7 +465,7 @@ mod tests {
         let variables = VariableSet::new();
         let mut cache = BodyCache::new();
 
-        let context_dir = ContextDir::default();
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
         assert_eq!(
             eval_asserts(
                 &user_response(),

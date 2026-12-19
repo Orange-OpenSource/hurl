@@ -540,7 +540,7 @@ fn new_context_dir_for(
     };
     // `file_root` is deprecated in favor of allow read/write access.
     let file_root = runner_options.file_root.as_deref().unwrap_or(base_dir);
-    ContextDir::new(base_dir, current_dir, file_root)
+    ContextDir::new(current_dir, file_root, &[], &[])
 }
 
 /// Returns the list of options that have non-default values.

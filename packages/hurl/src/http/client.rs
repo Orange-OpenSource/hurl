@@ -1049,7 +1049,7 @@ impl From<IpResolve> for easy::IpResolve {
 #[cfg(test)]
 mod tests {
     use std::default::Default;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     use super::*;
     use crate::util::logger::LoggerOptionsBuilder;
@@ -1183,7 +1183,7 @@ mod tests {
             url: Url::from_str("https://example.org").unwrap(),
             ..Default::default()
         };
-        let context_dir = ContextDir::default();
+        let context_dir = ContextDir::new(Path::new("/tmp"), Path::new(""), &[], &[]);
         let file = Output::File(PathBuf::from("/tmp/foo.bin"));
         let output = Some(&file);
         let options = ClientOptions {

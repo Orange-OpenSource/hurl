@@ -837,10 +837,7 @@ mod tests {
         // `not == 10` with value `10`    ValueError
         // `not == 10` with value `true`  => this is now valid
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         let whitespace = Whitespace {
             value: String::from(" "),
@@ -907,10 +904,7 @@ mod tests {
     fn test_predicate_not_equal_error_message() {
         // A failing `!=` assert reports the value that should not have matched (#2841).
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `!= 1`
         let predicate = Predicate {
@@ -993,10 +987,7 @@ mod tests {
     #[test]
     fn test_predicate_type_mismatch() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 10`
         // value: true
@@ -1017,10 +1008,7 @@ mod tests {
     #[test]
     fn test_predicate_type_mismatch_with_unit() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 10`
         // value: Unit
@@ -1039,10 +1027,7 @@ mod tests {
     #[test]
     fn test_predicate_value_error() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 10`
         // value: 1
@@ -1084,10 +1069,7 @@ mod tests {
     #[test]
     fn test_predicate_exist() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `exist`
         // value: Some(Unit) | None
@@ -1113,10 +1095,7 @@ mod tests {
     #[test]
     fn test_predicate_value_equals_integers() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 1`
         // value: 1
@@ -1135,10 +1114,7 @@ mod tests {
     #[test]
     fn test_predicate_value_equals_booleans() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== false`
         // value: false
@@ -1174,10 +1150,7 @@ mod tests {
     #[test]
     fn test_predicate_value_equals_floats() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 1.1`
         // value: 1.1
@@ -1196,10 +1169,7 @@ mod tests {
     #[test]
     fn test_predicate_value_equals_float_integer() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 1`
         // value: 1.0
@@ -1218,10 +1188,7 @@ mod tests {
     #[test]
     fn test_predicate_value_not_equals() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== 1`
         // value: 2
@@ -1240,10 +1207,7 @@ mod tests {
     #[test]
     fn test_predicate_value_equals_string() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // {{base_url}}
         let template = Template::new(
@@ -1417,10 +1381,7 @@ mod tests {
 
     #[test]
     fn test_predicate_not_with_different_types() {
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // equals predicate does not generate a type error with an integer value
         // predicate: `not == null`
@@ -1512,10 +1473,7 @@ mod tests {
     #[test]
     fn test_no_type_mismatch_with_none_value() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `== null`
         let predicate = Predicate {
@@ -1562,10 +1520,7 @@ mod tests {
     #[test]
     fn test_predicate_match() {
         let variables = VariableSet::new();
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/home"), Path::new(""), &[], &[]);
 
         // predicate: `matches /a{3}/`
         // value: aa

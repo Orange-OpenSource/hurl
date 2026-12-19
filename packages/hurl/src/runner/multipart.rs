@@ -129,10 +129,11 @@ mod tests {
             comment: None,
             newline: whitespace(),
         };
-        let base_dir = Path::new("/home");
-        let current_dir = Path::new("/home");
-        let file_root = Path::new("tests");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        // This test reads a real file, so we need an existing directory: we use the crate directory
+        // (resolved at compile time) instead of the process current directory, so the test doesn't
+        // depend on where it's run from.
+        let current_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let context_dir = ContextDir::new(current_dir, Path::new("tests"), &[], &[]);
         let variables = VariableSet::default();
         let param = eval_file_param(
             &FilenameParam {

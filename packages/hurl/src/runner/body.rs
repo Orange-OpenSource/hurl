@@ -74,11 +74,11 @@ pub fn eval_file(
     // In order not to leak any private date, we check that the user provided file
     // is a child of the context directory.
     let path = PathBuf::from(file);
-    if !context_dir.is_access_allowed(&path) {
+    if !context_dir.is_read_allowed(&path) {
         let kind = RunnerErrorKind::UnauthorizedFileAccess { path };
         return Err(RunnerError::new(filename.source_info, kind, false));
     }
-    let resolved_file = context_dir.resolved_path_from_file_root(&path);
+    let resolved_file = context_dir.resolved_path(&path);
     match std::fs::read(resolved_file) {
         Ok(value) => Ok(value),
         Err(_) => {
@@ -120,10 +120,11 @@ mod tests {
         });
 
         let variables = VariableSet::new();
-        let base_dir = Path::new("/my_home");
-        let current_dir = Path::new("/my_home");
-        let file_root = Path::new("");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        // This test reads a real file, so we need an existing directory: we use the crate directory
+        // (resolved at compile time) instead of the process current directory, so the test doesn't
+        // depend on where it's run from.
+        let current_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let context_dir = ContextDir::new(current_dir, Path::new(""), &[], &[]);
         assert_eq!(
             eval_bytes(&bytes, &variables, &context_dir).unwrap(),
             http::Body::File(b"Hello World!".to_vec(), "tests/data.bin".to_string())
@@ -153,10 +154,7 @@ mod tests {
 
         let variables = VariableSet::new();
 
-        let base_dir = Path::new("/my_home");
-        let current_dir = Path::new("/my_home");
-        let file_root = Path::new("file_root");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = ContextDir::new(Path::new("/my_home"), Path::new(""), &[], &[]);
         let error = eval_bytes(&bytes, &variables, &context_dir).err().unwrap();
         assert_eq!(
             error.kind,
