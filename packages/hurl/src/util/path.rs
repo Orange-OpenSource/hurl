@@ -25,13 +25,13 @@ use std::path::{Component, Path, PathBuf};
 /// are absolute.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextDir {
-    /// Absolute current working directory, used to make relative paths absolute (without relying
-    /// on the process current directory) and to display paths.
-    current_dir: PathBuf,
-    /// Absolute base directory used to resolve relative file paths referenced inside a Hurl file
+    /// Current working directory, used to make relative paths absolute (without relying on the
+    /// process current directory) and to display paths.
+    current_dir: AbsolutePath,
+    /// Base directory used to resolve relative file paths referenced inside a Hurl file
     /// (e.g. `file,data.bin;`). Usually, it's initialized with the parent directory of the executed
     /// Hurl file or the current directory if input file is stdin.
-    base_dir: PathBuf,
+    base_dir: AbsolutePath,
     /// Paths whose descendants can be read.
     allowed_read_paths: AllowedPathVec,
     /// Paths whose descendants can be written.
@@ -41,20 +41,21 @@ pub struct ContextDir {
 impl ContextDir {
     /// Returns a context directory.
     ///
-    /// `current_dir` must be an absolute path. `base_dir` and allowed paths can be relative, in
-    /// this case they're relative to `current_dir`. `base_dir` is always allowed for read and write.
+    /// `current_dir` must be an absolute path. `base_dir` and allowed paths can be relative. When
+    /// they're relative, they're relative to `current_dir`. `base_dir` is always allowed for read and write.
     pub fn new(
         current_dir: &Path,
         base_dir: &Path,
         allowed_read_paths: &[&Path],
         allowed_write_paths: &[&Path],
     ) -> ContextDir {
+        let current_dir = AbsolutePath(current_dir.to_path_buf());
         let base_dir = current_dir.join(base_dir);
-        let allowed_read_paths = AllowedPathVec::new(current_dir, &base_dir, allowed_read_paths);
-        let allowed_write_paths = AllowedPathVec::new(current_dir, &base_dir, allowed_write_paths);
+        let allowed_read_paths = AllowedPathVec::new(&current_dir, &base_dir, allowed_read_paths);
+        let allowed_write_paths = AllowedPathVec::new(&current_dir, &base_dir, allowed_write_paths);
 
         ContextDir {
-            current_dir: current_dir.to_path_buf(),
+            current_dir,
             base_dir,
             allowed_read_paths,
             allowed_write_paths,
@@ -66,7 +67,7 @@ impl ContextDir {
     /// If `filename` is absolute, it's returned as is. If `filename` is relative, it's returned
     /// adjoined to `base_dir`.
     pub fn resolved_path(&self, filename: &Path) -> PathBuf {
-        self.base_dir.join(filename)
+        self.base_dir.join(filename).0
     }
 
     /// Returns the path of `filename` to display to users (curl command, logs...).
@@ -82,51 +83,76 @@ impl ContextDir {
         // become `-`, which curl interprets as standard input/output).
         let base_dir = self
             .base_dir
-            .strip_prefix(&self.current_dir)
-            .unwrap_or(&self.base_dir);
+            .as_path()
+            .strip_prefix(self.current_dir.as_path())
+            .unwrap_or(self.base_dir.as_path());
         base_dir.join(filename)
     }
 
     /// Checks if a given `path` read access is authorized.
     pub fn is_read_allowed(&self, path: &Path) -> bool {
-        self.allowed_read_paths
-            .is_allowed(&self.resolved_path(path))
+        let absolute_path = self.base_dir.join(path);
+        self.allowed_read_paths.is_allowed(&absolute_path)
     }
 
     /// Checks if a given `path` write access is authorized.
     pub fn is_write_allowed(&self, path: &Path) -> bool {
-        self.allowed_write_paths
-            .is_allowed(&self.resolved_path(path))
+        let absolute_path = self.base_dir.join(path);
+        self.allowed_write_paths.is_allowed(&absolute_path)
     }
 }
 
 /// Represents a list of allowed paths. Descendants of these paths are allowed for the operation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct AllowedPathVec {
-    /// Absolute and resolved allowed paths.
-    paths: Vec<PathBuf>,
+    /// Resolved allowed paths.
+    paths: Vec<AbsolutePath>,
 }
 
 impl AllowedPathVec {
     /// Creates an instance of [`AllowedPathVec`].
     ///
-    /// Relative `paths` are relative to `current_dir`. `base_dir` is always allowed. Both
-    /// `current_dir` and `base_dir` must be absolute.
-    fn new(current_dir: &Path, base_dir: &Path, paths: &[&Path]) -> Self {
+    /// Relative `paths` are relative to `current_dir`. `base_dir` is always allowed.
+    fn new(current_dir: &AbsolutePath, base_dir: &AbsolutePath, paths: &[&Path]) -> Self {
         let mut paths = paths
             .iter()
-            .map(|p| absolute_path(&current_dir.join(p)))
+            .map(|p| current_dir.join(p).resolve())
             .collect::<Vec<_>>();
-        paths.push(absolute_path(base_dir));
+        paths.push(base_dir.resolve());
         AllowedPathVec { paths }
     }
 
-    /// Returns `true` if `path` is allowed. `path` must be absolute.
-    fn is_allowed(&self, path: &Path) -> bool {
-        let path = absolute_path(path);
+    /// Returns `true` if `path` is allowed.
+    fn is_allowed(&self, path: &AbsolutePath) -> bool {
+        let path = path.resolve();
         self.paths
             .iter()
-            .any(|allowed_path| path.starts_with(allowed_path))
+            .any(|allowed_path| path.as_path().starts_with(allowed_path.as_path()))
+    }
+}
+
+/// An absolute path.
+///
+/// The only way to build an absolute path from a relative one is to join it to an existing
+/// [`AbsolutePath`], so a relative path can't be used where an absolute one is expected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AbsolutePath(PathBuf);
+
+impl AbsolutePath {
+    /// Returns a new absolute path, adjoining `path` to this path. If `path` is absolute, it
+    /// replaces this path.
+    fn join(&self, path: &Path) -> AbsolutePath {
+        AbsolutePath(self.0.join(path))
+    }
+
+    /// Returns this absolute path, with symlinks and `.`/`..` components resolved
+    /// (see [`absolute_path`]).
+    fn resolve(&self) -> AbsolutePath {
+        AbsolutePath(absolute_path(&self.0))
+    }
+
+    fn as_path(&self) -> &Path {
+        &self.0
     }
 }
 
@@ -212,8 +238,14 @@ mod tests {
     }
 
     fn new_allowed_paths(current_dir: &str, base_dir: &str, paths: &[&str]) -> AllowedPathVec {
+        let current_dir = AbsolutePath(PathBuf::from(current_dir));
+        let base_dir = current_dir.join(Path::new(base_dir));
         let paths = paths.iter().map(Path::new).collect::<Vec<_>>();
-        AllowedPathVec::new(Path::new(current_dir), Path::new(base_dir), &paths)
+        AllowedPathVec::new(&current_dir, &base_dir, &paths)
+    }
+
+    fn is_allowed(paths: &AllowedPathVec, path: &str) -> bool {
+        paths.is_allowed(&AbsolutePath(PathBuf::from(path)))
     }
 
     // Tests on `AllowedPathVec`: matching only, with absolute paths.
@@ -221,43 +253,43 @@ mod tests {
     #[test]
     fn allowed_paths_base_dir_is_always_allowed() {
         let paths = new_allowed_paths("/dir", "/dir/a", &[]);
-        assert!(paths.is_allowed(Path::new("/dir/a")));
-        assert!(paths.is_allowed(Path::new("/dir/a/foo.bin")));
-        assert!(paths.is_allowed(Path::new("/dir/a/b/c/foo.bin")));
+        assert!(is_allowed(&paths, "/dir/a"));
+        assert!(is_allowed(&paths, "/dir/a/foo.bin"));
+        assert!(is_allowed(&paths, "/dir/a/b/c/foo.bin"));
 
-        assert!(!paths.is_allowed(Path::new("/dir")));
-        assert!(!paths.is_allowed(Path::new("/dir/foo.bin")));
-        assert!(!paths.is_allowed(Path::new("/other/foo.bin")));
+        assert!(!is_allowed(&paths, "/dir"));
+        assert!(!is_allowed(&paths, "/dir/foo.bin"));
+        assert!(!is_allowed(&paths, "/other/foo.bin"));
     }
 
     #[test]
     fn allowed_paths_match_whole_components() {
         let paths = new_allowed_paths("/dir", "/dir", &[]);
-        assert!(!paths.is_allowed(Path::new("/dirx")));
-        assert!(!paths.is_allowed(Path::new("/dirx/foo.bin")));
-        assert!(!paths.is_allowed(Path::new("/di")));
+        assert!(!is_allowed(&paths, "/dirx"));
+        assert!(!is_allowed(&paths, "/dirx/foo.bin"));
+        assert!(!is_allowed(&paths, "/di"));
     }
 
     #[test]
     fn allowed_paths_are_normalized() {
         let paths = new_allowed_paths("/dir", "/dir", &[]);
-        assert!(paths.is_allowed(Path::new("/dir/a/../foo.bin")));
-        assert!(paths.is_allowed(Path::new("/dir/./foo.bin")));
-        assert!(paths.is_allowed(Path::new("/other/../dir/foo.bin")));
+        assert!(is_allowed(&paths, "/dir/a/../foo.bin"));
+        assert!(is_allowed(&paths, "/dir/./foo.bin"));
+        assert!(is_allowed(&paths, "/other/../dir/foo.bin"));
 
-        assert!(!paths.is_allowed(Path::new("/dir/../foo.bin")));
-        assert!(!paths.is_allowed(Path::new("/dir/a/../../foo.bin")));
+        assert!(!is_allowed(&paths, "/dir/../foo.bin"));
+        assert!(!is_allowed(&paths, "/dir/a/../../foo.bin"));
     }
 
     #[test]
     fn allowed_paths_with_multiple_paths() {
         let paths = new_allowed_paths("/dir", "/dir", &["/read1", "/read2/a"]);
-        assert!(paths.is_allowed(Path::new("/dir/foo.bin")));
-        assert!(paths.is_allowed(Path::new("/read1/foo.bin")));
-        assert!(paths.is_allowed(Path::new("/read2/a/foo.bin")));
+        assert!(is_allowed(&paths, "/dir/foo.bin"));
+        assert!(is_allowed(&paths, "/read1/foo.bin"));
+        assert!(is_allowed(&paths, "/read2/a/foo.bin"));
 
-        assert!(!paths.is_allowed(Path::new("/read2/foo.bin")));
-        assert!(!paths.is_allowed(Path::new("/other/foo.bin")));
+        assert!(!is_allowed(&paths, "/read2/foo.bin"));
+        assert!(!is_allowed(&paths, "/other/foo.bin"));
     }
 
     #[test]
@@ -267,20 +299,20 @@ mod tests {
         // $ hurl --allow-read ../file --allow-read data a/test.hurl
         // ```
         let paths = new_allowed_paths("/dir", "/dir/a", &["../file", "data"]);
-        assert!(paths.is_allowed(Path::new("/file/foo.bin")));
-        assert!(paths.is_allowed(Path::new("/dir/data/foo.bin")));
+        assert!(is_allowed(&paths, "/file/foo.bin"));
+        assert!(is_allowed(&paths, "/dir/data/foo.bin"));
 
         // Not relative to base dir.
-        assert!(!paths.is_allowed(Path::new("/dir/file/foo.bin")));
-        assert!(!paths.is_allowed(Path::new("/dir/a/data/../../foo.bin")));
+        assert!(!is_allowed(&paths, "/dir/file/foo.bin"));
+        assert!(!is_allowed(&paths, "/dir/a/data/../../foo.bin"));
     }
 
     #[test]
     fn allowed_paths_root_allows_everything() {
         let paths = new_allowed_paths("/dir", "/dir", &["/"]);
-        assert!(paths.is_allowed(Path::new("/")));
-        assert!(paths.is_allowed(Path::new("/foo.bin")));
-        assert!(paths.is_allowed(Path::new("/other/a/b/foo.bin")));
+        assert!(is_allowed(&paths, "/"));
+        assert!(is_allowed(&paths, "/foo.bin"));
+        assert!(is_allowed(&paths, "/other/a/b/foo.bin"));
     }
 
     // Tests on `ContextDir`: path resolution, then access check.
