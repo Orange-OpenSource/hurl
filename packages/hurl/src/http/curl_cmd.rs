@@ -304,7 +304,7 @@ fn other_options_params(
     // --output is not an option of the HTTP client, we deal with it here:
     match output {
         Some(Output::File(filename)) => {
-            let filename = context_dir.resolved_path_from_file_root(filename);
+            let filename = context_dir.display_path(filename);
             args.push(Arg::plain("--output"));
             args.push(Arg::plain(&filename.to_string_lossy()));
         }
@@ -434,7 +434,7 @@ impl MultipartParam {
                 content_type,
                 ..
             }) => {
-                let path = context_dir.resolved_path_from_file_root(Path::new(filename));
+                let path = context_dir.display_path(Path::new(filename));
                 let value = format!("@{};type={}", path.to_string_lossy(), content_type);
                 format!("{name}={value}")
             }
@@ -448,7 +448,7 @@ impl Body {
             Body::Text(s) => Arg::quoted(s.as_str()),
             Body::Binary(bytes) => Arg::Bytes(bytes.clone()),
             Body::File(_, filename) => {
-                let path = context_dir.resolved_path_from_file_root(Path::new(filename));
+                let path = context_dir.display_path(Path::new(filename));
                 Arg::quoted(&format!("@{}", path.to_string_lossy()))
             }
         }
@@ -654,6 +654,12 @@ mod tests {
     use super::*;
     use crate::http::{HeaderVec, TlsVersion, Url};
 
+    /// Returns a context directory with a `current_dir` and a `base_dir`, without any additional
+    /// allowed paths.
+    fn new_context_dir(current_dir: &str, base_dir: &str) -> ContextDir {
+        ContextDir::new(Path::new(current_dir), Path::new(base_dir), &[], &[])
+    }
+
     #[test]
     fn hello_request_with_default_options() {
         let secrets: &[&str] = &[];
@@ -663,7 +669,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -758,7 +764,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
 
         let mut proxy_headers = HeaderVec::new();
@@ -854,7 +860,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookies = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -875,7 +881,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -904,7 +910,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -941,7 +947,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -993,7 +999,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -1029,7 +1035,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -1095,7 +1101,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -1132,7 +1138,7 @@ mod tests {
         headers.push(Header::new("Content-Type", "application/octet-stream"));
         request.headers = headers;
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -1165,7 +1171,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;
@@ -1245,10 +1251,7 @@ mod tests {
 
     #[test]
     fn test_encode_body() {
-        let base_dir = Path::new("/tmp");
-        let current_dir = Path::new("/tmp");
-        let file_root = Path::new("/tmp");
-        let context_dir = ContextDir::new(base_dir, current_dir, file_root);
+        let context_dir = new_context_dir("/home", "/tmp");
         assert_eq!(
             Body::Text("hello".to_string()).curl_arg(&context_dir),
             Arg::quoted("hello")
@@ -1326,7 +1329,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
 
@@ -1360,7 +1363,7 @@ mod tests {
             ..Default::default()
         };
 
-        let context_dir = ContextDir::default();
+        let context_dir = new_context_dir("/home", "");
         let cookie_store = CookieStore::new();
         let options = ClientOptions::default();
         let output = None;

@@ -223,9 +223,17 @@ mod tests {
     use hurl_core::types::ToSource;
 
     use super::super::error::RunnerErrorKind;
+    use std::path::Path;
+
     use super::*;
     use crate::http;
     use crate::runner::Value;
+
+    /// Returns a context directory with a `current_dir` and a `base_dir`, without any additional
+    /// allowed paths.
+    fn new_context_dir(current_dir: &str, base_dir: &str) -> ContextDir {
+        ContextDir::new(Path::new(current_dir), Path::new(base_dir), &[], &[])
+    }
 
     fn whitespace() -> Whitespace {
         Whitespace {
@@ -387,7 +395,7 @@ mod tests {
             &headers,
             &cookies,
             &variables,
-            &ContextDir::default(),
+            &new_context_dir("/home", ""),
         )
         .err()
         .unwrap();
@@ -417,7 +425,7 @@ mod tests {
             &headers,
             &cookies,
             &variables,
-            &ContextDir::default(),
+            &new_context_dir("/home", ""),
         )
         .unwrap();
         assert_eq!(http_request, http::hello_http_request());
@@ -437,7 +445,7 @@ mod tests {
             &headers,
             &cookies,
             &variables,
-            &ContextDir::default(),
+            &new_context_dir("/home", ""),
         )
         .unwrap();
         assert_eq!(http_request, http::query_http_request());
@@ -458,7 +466,7 @@ mod tests {
             &headers,
             option_cookies,
             &variables,
-            &ContextDir::default(),
+            &new_context_dir("/home", ""),
         )
         .unwrap()
         .cookies
@@ -565,7 +573,7 @@ GET http://localhost:8000/hello
             &headers,
             &option_cookies,
             &variables,
-            &ContextDir::default(),
+            &new_context_dir("/home", ""),
         )
         .unwrap()
         .cookies;
