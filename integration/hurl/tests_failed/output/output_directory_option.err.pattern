@@ -4,6 +4,6 @@ error: File write access
    | GET http://localhost:8000/hello
    | ...
  3 | output: tmp
-   |         ^^^ build<<<[/\\]>>>tmp can not be written (<<<.*?>>>)
+   |         ^^^ .*build<<<[/\\]>>>tmp can not be written (<<<.*?>>>)
    |
 

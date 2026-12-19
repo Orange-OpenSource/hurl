@@ -16,73 +16,144 @@
  *
  */
 //! Access controlled path.
+
 use std::path::{Component, Path, PathBuf};
 
 /// Represents the contextual directories used to run a Hurl file.
+///
+/// Paths given to [`ContextDir::new`] can be relative to the current directory; all stored paths
+/// are absolute.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextDir {
-    /// The base directory used to resolve relative file paths referenced inside a Hurl file
+    /// Current working directory, used to make relative paths absolute (without relying on the
+    /// process current directory) and to display paths.
+    current_dir: AbsolutePath,
+    /// Base directory used to resolve relative file paths referenced inside a Hurl file
     /// (e.g. `file,data.bin;`). Usually, it's initialized with the parent directory of the executed
     /// Hurl file or the current directory if input file is stdin.
-    base_dir: PathBuf,
-
-    /// (Deprecated) The current working directory.
-    /// If current directory is a relative path, the `is_access_allowed` method
-    /// is not guaranteed to be correct.
-    current_dir: PathBuf,
-    /// (Deprecated) The file root, either inferred or explicitly positioned by the user.
-    /// As a consequence, it is always defined (and can't be replaced by a `Option<PathBuf>`).
-    /// It can be relative (to the current directory) or absolute.
-    file_root: PathBuf,
-}
-
-impl Default for ContextDir {
-    fn default() -> Self {
-        ContextDir {
-            base_dir: PathBuf::new(),
-            current_dir: PathBuf::new(),
-            file_root: PathBuf::new(),
-        }
-    }
+    base_dir: AbsolutePath,
+    /// Paths whose descendants can be read.
+    allowed_read_paths: AllowedPathVec,
+    /// Paths whose descendants can be written.
+    allowed_write_paths: AllowedPathVec,
 }
 
 impl ContextDir {
-    /// Returns a context directory with the given current directory and file root.
-    pub fn new(base_dir: &Path, current_dir: &Path, file_root: &Path) -> ContextDir {
+    /// Returns a context directory.
+    ///
+    /// `current_dir` must be an absolute path. `base_dir` and allowed paths can be relative. When
+    /// they're relative, they're relative to `current_dir`. `base_dir` is always allowed for read and write.
+    pub fn new(
+        current_dir: &Path,
+        base_dir: &Path,
+        allowed_read_paths: &[&Path],
+        allowed_write_paths: &[&Path],
+    ) -> ContextDir {
+        let current_dir = AbsolutePath(current_dir.to_path_buf());
+        let base_dir = current_dir.join(base_dir);
+        let allowed_read_paths = AllowedPathVec::new(&current_dir, &base_dir, allowed_read_paths);
+        let allowed_write_paths = AllowedPathVec::new(&current_dir, &base_dir, allowed_write_paths);
+
         ContextDir {
-            base_dir: PathBuf::from(base_dir),
-            current_dir: PathBuf::from(current_dir),
-            file_root: PathBuf::from(file_root),
+            current_dir,
+            base_dir,
+            allowed_read_paths,
+            allowed_write_paths,
         }
     }
 
-    /// Returns a path (absolute or relative), given a filename.
-    pub fn resolved_path_from_file_root(&self, filename: &Path) -> PathBuf {
-        self.file_root.join(filename)
+    /// Returns the absolute path of `filename`, used for I/O and access checks.
+    ///
+    /// If `filename` is absolute, it's returned as is. If `filename` is relative, it's returned
+    /// adjoined to `base_dir`.
+    pub fn resolved_path(&self, filename: &Path) -> PathBuf {
+        self.base_dir.join(filename).0
     }
 
-    /// Checks if a given `filename` access is authorized.
-    /// This method is used to check if a local file can be included in POST request or if a
-    /// response can be outputted to a given file when using `output` option in \[Options\] sections.
-    pub fn is_access_allowed(&self, filename: &Path) -> bool {
-        let file = self.resolved_path_from_file_root(filename);
-        let absolute_file = self.current_dir.join(file);
-        let absolute_file_root = self.current_dir.join(&self.file_root);
-        is_descendant(absolute_file.as_path(), absolute_file_root.as_path())
+    /// Returns the path of `filename` to display to users (curl command, logs...).
+    ///
+    /// If `filename` is absolute, it's returned as is. If `filename` is relative, it's resolved and
+    /// returned relative to the current directory when possible, absolute otherwise.
+    pub fn display_path(&self, filename: &Path) -> PathBuf {
+        if filename.is_absolute() {
+            return filename.to_path_buf();
+        }
+        // Only the base directory is made relative to the current directory: `filename` is
+        // appended as written, so its components are not normalized (for instance, `./-` must not
+        // become `-`, which curl interprets as standard input/output).
+        let base_dir = self
+            .base_dir
+            .as_path()
+            .strip_prefix(self.current_dir.as_path())
+            .unwrap_or(self.base_dir.as_path());
+        base_dir.join(filename)
+    }
+
+    /// Checks if a given `path` read access is authorized.
+    pub fn is_read_allowed(&self, path: &Path) -> bool {
+        let absolute_path = self.base_dir.join(path);
+        self.allowed_read_paths.is_allowed(&absolute_path)
+    }
+
+    /// Checks if a given `path` write access is authorized.
+    pub fn is_write_allowed(&self, path: &Path) -> bool {
+        let absolute_path = self.base_dir.join(path);
+        self.allowed_write_paths.is_allowed(&absolute_path)
     }
 }
 
-/// Return true if `path` is a descendant path of `ancestor`, false otherwise.
-/// Both paths are resolved before test, so symlinks can't be used to escape `ancestor`.
-fn is_descendant(path: &Path, ancestor: &Path) -> bool {
-    let path = resolve_path(path);
-    let ancestor = resolve_path(ancestor);
-    for a in path.ancestors() {
-        if ancestor == a {
-            return true;
-        }
+/// Represents a list of allowed paths. Descendants of these paths are allowed for the operation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AllowedPathVec {
+    /// Resolved allowed paths.
+    paths: Vec<AbsolutePath>,
+}
+
+impl AllowedPathVec {
+    /// Creates an instance of [`AllowedPathVec`].
+    ///
+    /// Relative `paths` are relative to `current_dir`. `base_dir` is always allowed.
+    fn new(current_dir: &AbsolutePath, base_dir: &AbsolutePath, paths: &[&Path]) -> Self {
+        let mut paths = paths
+            .iter()
+            .map(|p| current_dir.join(p).resolve())
+            .collect::<Vec<_>>();
+        paths.push(base_dir.resolve());
+        AllowedPathVec { paths }
     }
-    false
+
+    /// Returns `true` if `path` is allowed.
+    fn is_allowed(&self, path: &AbsolutePath) -> bool {
+        let path = path.resolve();
+        self.paths
+            .iter()
+            .any(|allowed_path| path.as_path().starts_with(allowed_path.as_path()))
+    }
+}
+
+/// An absolute path.
+///
+/// The only way to build an absolute path from a relative one is to join it to an existing
+/// [`AbsolutePath`], so a relative path can't be used where an absolute one is expected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AbsolutePath(PathBuf);
+
+impl AbsolutePath {
+    /// Returns a new absolute path, adjoining `path` to this path. If `path` is absolute, it
+    /// replaces this path.
+    fn join(&self, path: &Path) -> AbsolutePath {
+        AbsolutePath(self.0.join(path))
+    }
+
+    /// Returns this absolute path, with symlinks and `.`/`..` components resolved
+    /// (see [`absolute_path`]).
+    fn resolve(&self) -> AbsolutePath {
+        AbsolutePath(absolute_path(&self.0))
+    }
+
+    fn as_path(&self) -> &Path {
+        &self.0
+    }
 }
 
 /// Returns the absolute form of this `path`, with symlinks resolved.
@@ -91,7 +162,7 @@ fn is_descendant(path: &Path, ancestor: &Path) -> bool {
 /// `path` to exist: the longest prefix of `path` that exists is canonicalized, then the remaining
 /// components are appended to it, lexically normalized (they can't be resolved as they don't exist
 /// on the filesystem). This is needed to check files that are not created yet, like `output` files.
-fn resolve_path(path: &Path) -> PathBuf {
+fn absolute_path(path: &Path) -> PathBuf {
     let components = path.components().collect::<Vec<_>>();
     for i in (0..=components.len()).rev() {
         let prefix = components[..i].iter().collect::<PathBuf>();
@@ -144,7 +215,7 @@ fn normalize_path(path: &Path) -> PathBuf {
     ret
 }
 
-// Create parent directories, if missing, given a filepath ending with a file name
+/// Create parent directories, if missing, given a filepath ending with a file name
 pub fn create_dir_all(filename: &Path) -> Result<(), std::io::Error> {
     if let Some(parent) = filename.parent() {
         return std::fs::create_dir_all(parent);
@@ -156,137 +227,218 @@ pub fn create_dir_all(filename: &Path) -> Result<(), std::io::Error> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn check_filename_allowed_access_without_user_file_root() {
-        // ```
-        // $ cd /dir
-        // $ hurl test.hurl
-        // ```
-        let base_dir = Path::new("/dir");
-        let current_dir = Path::new("/dir");
-        let file_root = Path::new("");
-        let ctx = ContextDir::new(base_dir, current_dir, file_root);
-        assert!(ctx.is_access_allowed(Path::new("foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("/dir/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../dir/a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
+    fn new_context_dir(current_dir: &str, base_dir: &str, read_paths: &[&str]) -> ContextDir {
+        let read_paths = read_paths.iter().map(Path::new).collect::<Vec<_>>();
+        ContextDir::new(
+            Path::new(current_dir),
+            Path::new(base_dir),
+            &read_paths,
+            &[],
+        )
+    }
 
-        assert!(!ctx.is_access_allowed(Path::new("/file/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../file/foo.bin")));
+    fn new_allowed_paths(current_dir: &str, base_dir: &str, paths: &[&str]) -> AllowedPathVec {
+        let current_dir = AbsolutePath(PathBuf::from(current_dir));
+        let base_dir = current_dir.join(Path::new(base_dir));
+        let paths = paths.iter().map(Path::new).collect::<Vec<_>>();
+        AllowedPathVec::new(&current_dir, &base_dir, &paths)
+    }
+
+    fn is_allowed(paths: &AllowedPathVec, path: &str) -> bool {
+        paths.is_allowed(&AbsolutePath(PathBuf::from(path)))
+    }
+
+    // Tests on `AllowedPathVec`: matching only, with absolute paths.
+
+    #[test]
+    fn allowed_paths_base_dir_is_always_allowed() {
+        let paths = new_allowed_paths("/dir", "/dir/a", &[]);
+        assert!(is_allowed(&paths, "/dir/a"));
+        assert!(is_allowed(&paths, "/dir/a/foo.bin"));
+        assert!(is_allowed(&paths, "/dir/a/b/c/foo.bin"));
+
+        assert!(!is_allowed(&paths, "/dir"));
+        assert!(!is_allowed(&paths, "/dir/foo.bin"));
+        assert!(!is_allowed(&paths, "/other/foo.bin"));
     }
 
     #[test]
-    fn check_filename_allowed_access_with_explicit_absolute_user_file_root() {
-        // ```
-        // $ cd /dir
-        // $ hurl --file-root /file test.hurl
-        // ```
-        let base_dir = Path::new("/dir");
-        let current_dir = Path::new("/dir");
-        let file_root = Path::new("/file");
-        let ctx = ContextDir::new(base_dir, current_dir, file_root);
-        assert!(ctx.is_access_allowed(Path::new("foo.bin"))); // absolute path is /file/foo.bin
-        assert!(ctx.is_access_allowed(Path::new("/file/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../../file/foo.bin")));
-
-        assert!(!ctx.is_access_allowed(Path::new("/dir/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../dir/a/b/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
-
-        let base_dir = Path::new("/dir");
-        let current_dir = Path::new("/dir");
-        let file_root = Path::new("../file");
-        let ctx = ContextDir::new(base_dir, current_dir, file_root);
-        assert!(ctx.is_access_allowed(Path::new("foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("/file/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../../file/foo.bin")));
-
-        assert!(!ctx.is_access_allowed(Path::new("/dir/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../dir/a/b/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
+    fn allowed_paths_match_whole_components() {
+        let paths = new_allowed_paths("/dir", "/dir", &[]);
+        assert!(!is_allowed(&paths, "/dirx"));
+        assert!(!is_allowed(&paths, "/dirx/foo.bin"));
+        assert!(!is_allowed(&paths, "/di"));
     }
 
     #[test]
-    fn check_filename_allowed_access_with_implicit_relative_user_file_root() {
+    fn allowed_paths_are_normalized() {
+        let paths = new_allowed_paths("/dir", "/dir", &[]);
+        assert!(is_allowed(&paths, "/dir/a/../foo.bin"));
+        assert!(is_allowed(&paths, "/dir/./foo.bin"));
+        assert!(is_allowed(&paths, "/other/../dir/foo.bin"));
+
+        assert!(!is_allowed(&paths, "/dir/../foo.bin"));
+        assert!(!is_allowed(&paths, "/dir/a/../../foo.bin"));
+    }
+
+    #[test]
+    fn allowed_paths_with_multiple_paths() {
+        let paths = new_allowed_paths("/dir", "/dir", &["/read1", "/read2/a"]);
+        assert!(is_allowed(&paths, "/dir/foo.bin"));
+        assert!(is_allowed(&paths, "/read1/foo.bin"));
+        assert!(is_allowed(&paths, "/read2/a/foo.bin"));
+
+        assert!(!is_allowed(&paths, "/read2/foo.bin"));
+        assert!(!is_allowed(&paths, "/other/foo.bin"));
+    }
+
+    #[test]
+    fn allowed_paths_relative_paths_are_relative_to_current_dir() {
+        // ```
+        // $ cd /dir
+        // $ hurl --allow-read ../file --allow-read data a/test.hurl
+        // ```
+        let paths = new_allowed_paths("/dir", "/dir/a", &["../file", "data"]);
+        assert!(is_allowed(&paths, "/file/foo.bin"));
+        assert!(is_allowed(&paths, "/dir/data/foo.bin"));
+
+        // Not relative to base dir.
+        assert!(!is_allowed(&paths, "/dir/file/foo.bin"));
+        assert!(!is_allowed(&paths, "/dir/a/data/../../foo.bin"));
+    }
+
+    #[test]
+    fn allowed_paths_root_allows_everything() {
+        let paths = new_allowed_paths("/dir", "/dir", &["/"]);
+        assert!(is_allowed(&paths, "/"));
+        assert!(is_allowed(&paths, "/foo.bin"));
+        assert!(is_allowed(&paths, "/other/a/b/foo.bin"));
+    }
+
+    // Tests on `ContextDir`: path resolution, then access check.
+
+    #[test]
+    fn context_dir_resolved_path() {
         // ```
         // $ cd /dir
         // $ hurl a/b/test.hurl
         // ```
-        let base_dir = Path::new("/dir");
-        let current_dir = Path::new("/dir");
-        let file_root = Path::new("a/b");
-        let ctx = ContextDir::new(base_dir, current_dir, file_root);
-        assert!(ctx.is_access_allowed(Path::new("foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("c/foo.bin"))); // absolute path is /dir/a/b/c/foo.bin
-        assert!(ctx.is_access_allowed(Path::new("/dir/a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("/dir/a/b/c/d/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
+        let ctx = new_context_dir("/dir", "a/b", &[]);
+        assert_eq!(
+            ctx.resolved_path(Path::new("foo.bin")),
+            Path::new("/dir/a/b/foo.bin")
+        );
+        assert_eq!(
+            ctx.resolved_path(Path::new("../foo.bin")),
+            Path::new("/dir/a/b/../foo.bin")
+        );
+        assert_eq!(
+            ctx.resolved_path(Path::new("/other/foo.bin")),
+            Path::new("/other/foo.bin")
+        );
 
-        assert!(!ctx.is_access_allowed(Path::new("/dir/foo.bin")));
+        // An absolute base dir is kept as is.
+        let ctx = new_context_dir("/dir", "/other", &[]);
+        assert_eq!(
+            ctx.resolved_path(Path::new("foo.bin")),
+            Path::new("/other/foo.bin")
+        );
     }
 
     #[test]
-    fn check_filename_allowed_access_with_explicit_relative_user_file_root() {
+    fn context_dir_display_path() {
         // ```
         // $ cd /dir
-        // $ hurl --file-root ../dir test.hurl
+        // $ hurl a/b/test.hurl
         // ```
-        let base_dir = Path::new("/dir");
-        let current_dir = Path::new("/dir");
-        let file_root = Path::new("../dir");
-        let ctx = ContextDir::new(base_dir, current_dir, file_root);
-        assert!(ctx.is_access_allowed(Path::new("foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("/dir/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../dir/a/b/foo.bin")));
-        assert!(ctx.is_access_allowed(Path::new("../../../dir/a/b/foo.bin")));
+        let ctx = new_context_dir("/dir", "a/b", &[]);
+        assert_eq!(
+            ctx.display_path(Path::new("foo.bin")),
+            Path::new("a/b/foo.bin")
+        );
+        // Filename is kept as written.
+        assert_eq!(
+            ctx.display_path(Path::new("./-")).to_string_lossy(),
+            "a/b/./-"
+        );
 
-        assert!(!ctx.is_access_allowed(Path::new("/file/foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../foo.bin")));
-        assert!(!ctx.is_access_allowed(Path::new("../../file/foo.bin")));
+        // Absolute paths are displayed as is.
+        assert_eq!(
+            ctx.display_path(Path::new("/other/foo.bin")),
+            Path::new("/other/foo.bin")
+        );
+
+        // ```
+        // $ cd /dir
+        // $ hurl test.hurl
+        // ```
+        let ctx = new_context_dir("/dir", "", &[]);
+        assert_eq!(ctx.display_path(Path::new("./-")).to_string_lossy(), "./-");
+        assert_eq!(
+            ctx.display_path(Path::new("foo.bin")).to_string_lossy(),
+            "foo.bin"
+        );
+
+        // ```
+        // $ cd /dir
+        // $ hurl /other/test.hurl
+        // ```
+        // Relative paths outside the current directory are displayed absolute.
+        let ctx = new_context_dir("/dir", "/other", &[]);
+        assert_eq!(
+            ctx.display_path(Path::new("foo.bin")),
+            Path::new("/other/foo.bin")
+        );
     }
 
     #[test]
-    fn is_descendant_true() {
-        let child = Path::new("/dir/foo/bar.txt");
-        let parent = Path::new("/dir");
-        assert!(is_descendant(child, parent));
+    fn context_dir_checks_resolved_path() {
+        // ```
+        // $ cd /dir
+        // $ hurl --allow-read /file a/test.hurl
+        // ```
+        let ctx = new_context_dir("/dir", "a", &["/file"]);
+        assert!(ctx.is_read_allowed(Path::new("foo.bin")));
+        assert!(ctx.is_read_allowed(Path::new("b/../foo.bin")));
+        assert!(ctx.is_read_allowed(Path::new("../../file/foo.bin")));
+        assert!(ctx.is_read_allowed(Path::new("/file/foo.bin")));
 
-        let child = Path::new("/dir/foo/../bar.txt");
-        let parent = Path::new("/dir");
-        assert!(is_descendant(child, parent));
-
-        let child = Path::new("bar.txt");
-        let parent = Path::new("");
-        assert!(is_descendant(child, parent));
+        assert!(!ctx.is_read_allowed(Path::new("../foo.bin")));
+        assert!(!ctx.is_read_allowed(Path::new("b/../../foo.bin")));
+        assert!(!ctx.is_read_allowed(Path::new("/other/foo.bin")));
     }
 
     #[test]
-    fn is_descendant_false() {
-        let child = Path::new("/dir/foo/../../bar.txt");
-        let parent = Path::new("/dir");
-        assert!(!is_descendant(child, parent));
+    fn context_dir_read_write_are_independent() {
+        let ctx = ContextDir::new(
+            Path::new("/dir"),
+            Path::new(""),
+            &[Path::new("/read")],
+            &[Path::new("/write")],
+        );
+        assert!(ctx.is_read_allowed(Path::new("foo.bin")));
+        assert!(ctx.is_write_allowed(Path::new("foo.bin")));
+        assert!(ctx.is_read_allowed(Path::new("/read/foo.bin")));
+        assert!(!ctx.is_write_allowed(Path::new("/read/foo.bin")));
+        assert!(!ctx.is_read_allowed(Path::new("/write/foo.bin")));
+        assert!(ctx.is_write_allowed(Path::new("/write/foo.bin")));
+    }
 
-        let child = Path::new("/a/bar.txt");
-        let parent = Path::new("/b");
-        assert!(!is_descendant(child, parent));
+    // Tests on `absolute_path` (without symlinks, which are covered by integration tests).
 
-        let child = Path::new("/bar.txt");
-        let parent = Path::new("");
-        assert!(!is_descendant(child, parent));
+    #[test]
+    fn absolute_path_of_non_existing_path_is_normalized() {
+        assert_eq!(
+            absolute_path(Path::new("/hurl-not-found/a/b")),
+            Path::new("/hurl-not-found/a/b")
+        );
+        assert_eq!(
+            absolute_path(Path::new("/hurl-not-found/a/../b/./c")),
+            Path::new("/hurl-not-found/b/c")
+        );
+        assert_eq!(
+            absolute_path(Path::new("/hurl-not-found/../../../a")),
+            Path::new("/a")
+        );
     }
 }
