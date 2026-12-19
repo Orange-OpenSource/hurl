@@ -1,7 +1,7 @@
 Source: hurl
 Section: utils
 Priority: optional
-Maintainer: lepapareil <filipe.pinto@orange.com>
+Maintainer: hurl.dev <contact@hurl.dev>
 Build-Depends:  debhelper (>= 10), pkgconf, gcc, libclang-dev, curl, libxml2-dev, libssl-dev, python3
 Standards-Version: 4.6.0
 Homepage: https://hurl.dev

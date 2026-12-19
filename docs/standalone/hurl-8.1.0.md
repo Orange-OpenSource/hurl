@@ -503,11 +503,11 @@ $ curl --location --remote-name https://github.com/Orange-OpenSource/hurl/releas
 $ sudo apt update && sudo apt install ./hurl_${VERSION}_amd64.deb
 ```
 
-For Ubuntu >=22.04, Hurl can be installed from `ppa:lepapareil/hurl`
+For Ubuntu 22.04, Ubuntu 24.04 and Ubuntu 26.04, Hurl can be installed from official ppa at `ppa:orangeopensource/hurl`:
 
 ```shell
 $ VERSION=8.1.0
-$ sudo apt-add-repository -y ppa:lepapareil/hurl
+$ sudo apt-add-repository -y ppa:orangeopensource/hurl
 $ sudo apt install hurl="${VERSION}"*
 ```
 

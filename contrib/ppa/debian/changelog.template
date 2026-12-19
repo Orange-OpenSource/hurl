@@ -2,4 +2,4 @@ hurl (${hurl_version}+${codename}-1) ${codename}; urgency=medium
 
   * New upstream release.
 
- -- lepapareil <filipe.pinto@orange.com>  ${date} +0200
+ -- hurl.dev <contact@hurl.dev>  ${date} +0200

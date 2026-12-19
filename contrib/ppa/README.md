@@ -185,7 +185,7 @@ ls -l ../hurl_*
 
 ```
 cd ..
-dput ppa:lepapareil/hurl hurl_*_source.changes
+dput ppa:orangeopensource/hurl hurl_*_source.changes
 
 ```
 
@@ -213,7 +213,7 @@ export DEBIAN_FRONTEND=noninteractive
 yes | unminimize
 # apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 1550DC447B95F03B
 apt install -y git sudo man-db curl software-properties-common && \
-    apt-add-repository -y ppa:lepapareil/hurl && \
+    apt-add-repository -y ppa:orangeopensource/hurl && \
     apt list --all-versions hurl && \
     apt install -y hurl="${hurl_version}"*
 ```
