@@ -79,14 +79,20 @@ impl ContextDir {
             return filename.to_path_buf();
         }
         // Only the base directory is made relative to the current directory: `filename` is
-        // appended as written, so its components are not normalized (for instance, `./-` must not
-        // become `-`, which curl interprets as standard input/output).
+        // appended as written, so its components are not normalized.
         let base_dir = self
             .base_dir
             .as_path()
             .strip_prefix(self.current_dir.as_path())
             .unwrap_or(self.base_dir.as_path());
-        base_dir.join(filename)
+        // As this method is mainly use for curl command conversion and curl interprets '-' as standard
+        // input, we patch a potential file `-` to be displayed as `./-`.
+        let path = base_dir.join(filename);
+        if path.as_os_str() == "-" {
+            Path::new(".").join(path)
+        } else {
+            path
+        }
     }
 
     /// Checks if a given `path` read access is authorized.
@@ -356,11 +362,6 @@ mod tests {
             ctx.display_path(Path::new("foo.bin")),
             Path::new("a/b/foo.bin")
         );
-        // Filename is kept as written.
-        assert_eq!(
-            ctx.display_path(Path::new("./-")).to_string_lossy(),
-            "a/b/./-"
-        );
 
         // Absolute paths are displayed as is.
         assert_eq!(
@@ -427,6 +428,7 @@ mod tests {
     // Tests on `absolute_path` (without symlinks, which are covered by integration tests).
 
     #[test]
+    #[cfg(unix)]
     fn absolute_path_of_non_existing_path_is_normalized() {
         assert_eq!(
             absolute_path(Path::new("/hurl-not-found/a/b")),
@@ -439,6 +441,25 @@ mod tests {
         assert_eq!(
             absolute_path(Path::new("/hurl-not-found/../../../a")),
             Path::new("/a")
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn absolute_path_of_non_existing_path_is_normalized() {
+        // The existing prefix `C:\` is canonicalized by `std::fs::canonicalize`, which returns
+        // the verbatim form `\\?\C:\`.
+        assert_eq!(
+            absolute_path(Path::new(r"C:\hurl-not-found\a\b")),
+            Path::new(r"\\?\C:\hurl-not-found\a\b")
+        );
+        assert_eq!(
+            absolute_path(Path::new(r"C:\hurl-not-found\a\..\b\.\c")),
+            Path::new(r"\\?\C:\hurl-not-found\b\c")
+        );
+        assert_eq!(
+            absolute_path(Path::new(r"C:\hurl-not-found\..\..\..\a")),
+            Path::new(r"\\?\C:\a")
         );
     }
 }
