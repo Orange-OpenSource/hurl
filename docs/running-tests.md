@@ -58,7 +58,7 @@ Duration:          10 ms
 ```
 
 > With or without `--test`, all asserts are always executed. `--test` adds a run recap and disables the output of the 
-> last response. To ignore asserts execution, you can use [`--ignore-asserts`].
+> last response. To ignore asserts execution, you can use [`--no-assert`].
 
 In test mode, files are executed in parallel to speed-ud the execution. If a sequential run is needed, you can use
 [`--jobs 1`] option to execute tests one by one.
@@ -363,7 +363,7 @@ You will find a detailed description in the [Injecting Variables] section of the
 [`--repeat` option]: /docs/manual.md#repeat
 [query duration]: /docs/asserting-response.md#duration-assert
 [response metrics]: /docs/response.md#timings
-[`--ignore-asserts`]: /docs/manual.md#ignore-asserts
+[`--no-assert`]: /docs/manual.md#no-assert
 [performance check]: /docs/running-tests.md#stress-and-performance-tests
 [ephemeral ports exhaustion]: https://blog.cloudflare.com/how-to-stop-running-out-of-ephemeral-ports-and-start-to-love-long-lived-connections/
 [`--repeat`]: /docs/manual.md#repeat
