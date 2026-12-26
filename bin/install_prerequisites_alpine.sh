@@ -25,6 +25,7 @@ apk add --quiet clang-dev
 
 # Alpine >= 3.25 mitmproxy package depends on an outdated py3-mitmproxy-rs, so we install a patched mitmproxy.
 # TODO: revert to the Alpine mitmproxy package (`apk add mitmproxy`) as soon as py3-mitmproxy-rs is updated.
+# See <https://gitlab.alpinelinux.org/alpine/aports/-/work_items/18624>
 alpine_version=$(cut -d. -f1,2 /etc/alpine-release)
 alpine_major=${alpine_version%%.*}
 alpine_minor=${alpine_version#*.}
