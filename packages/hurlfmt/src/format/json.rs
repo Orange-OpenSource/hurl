@@ -205,6 +205,10 @@ impl ToJson for Bytes {
                         ..
                     } => "xml",
                     MultilineString {
+                        kind: MultilineStringKind::Multipart(_),
+                        ..
+                    } => "multipart",
+                    MultilineString {
                         kind: MultilineStringKind::GraphQl(_),
                         ..
                     } => "graphql",
