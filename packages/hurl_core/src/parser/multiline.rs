@@ -32,7 +32,14 @@ pub fn multiline_string(reader: &mut Reader) -> ParseResult<MultilineString> {
     try_literal("```", reader)?;
 
     choice(
-        &[json_text, xml_text, graphql, raw_text, plain_text],
+        &[
+            json_text,
+            xml_text,
+            multipart_text,
+            graphql,
+            raw_text,
+            plain_text,
+        ],
         reader,
     )
 }
@@ -175,6 +182,56 @@ fn json_text(reader: &mut Reader) -> ParseResult<MultilineString> {
 fn xml_text(reader: &mut Reader) -> ParseResult<MultilineString> {
     let (space, newline, text) = text(Some("xml"), true, reader)?;
     let kind = MultilineStringKind::Xml(text);
+    Ok(MultilineString {
+        space,
+        newline,
+        kind,
+    })
+}
+
+/// Parses a multipart multilines block.
+///
+/// Each lone LF of the text is converted to CRLF.
+///
+/// ## Example
+///
+/// ~~~hurl
+/// POST https://foo.com
+/// Content-Type: multipart/form-data; boundary=boundary
+/// ```multipart
+/// --boundary
+/// Content-Disposition: form-data; name="key1"
+///
+/// value1
+/// --boundary--
+/// ```
+/// ~~~
+fn multipart_text(reader: &mut Reader) -> ParseResult<MultilineString> {
+    let (space, newline, text) = text(Some("multipart"), true, reader)?;
+    let elements = text
+        .elements
+        .into_iter()
+        .map(|element| match element {
+            TemplateElement::String { value, source } => {
+                let previous_chars = std::iter::once(None).chain(value.chars().map(Some));
+                let value = previous_chars
+                    .zip(value.chars())
+                    .flat_map(|(previous, c)| {
+                        if c == '\n' && previous != Some('\r') {
+                            [Some('\r'), Some(c)]
+                        } else {
+                            [None, Some(c)]
+                        }
+                    })
+                    .flatten()
+                    .collect::<String>();
+                TemplateElement::String { value, source }
+            }
+            TemplateElement::Placeholder(placeholder) => TemplateElement::Placeholder(placeholder),
+        })
+        .collect();
+    let text = Template::new(text.delimiter, elements, text.source_info);
+    let kind = MultilineStringKind::Multipart(text);
     Ok(MultilineString {
         space,
         newline,
@@ -607,10 +664,64 @@ mod tests {
     }
 
     #[test]
+    fn test_multiline_string_multipart() {
+        let mut reader = Reader::new(
+            "```multipart\n--boundary\nContent-Disposition: form-data; name=\"key1\"\n\nvalue1\n--boundary--\n```",
+        );
+        assert_eq!(
+            multiline_string(&mut reader).unwrap(),
+            MultilineString {
+                space: Whitespace {
+                    value: String::new(),
+                    source_info: SourceInfo::new(Pos::new(1, 13), Pos::new(1, 13)),
+                },
+                newline: Whitespace {
+                    value: "\n".to_string(),
+                    source_info: SourceInfo::new(Pos::new(1, 13), Pos::new(2, 1)),
+                },
+                kind: MultilineStringKind::Multipart(Template::new(
+                    None,
+                    vec![TemplateElement::String {
+                        value: "--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary--\r\n".to_string(),
+                        source: "--boundary\nContent-Disposition: form-data; name=\"key1\"\n\nvalue1\n--boundary--\n".to_source(),
+                    }],
+                    SourceInfo::new(Pos::new(2, 1), Pos::new(7, 1)),
+                )),
+            }
+        );
+
+        let mut reader = Reader::new(
+            "```multipart\r\n--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary--\r\n```",
+        );
+        assert_eq!(
+            multiline_string(&mut reader).unwrap(),
+            MultilineString {
+                space: Whitespace {
+                    value: String::new(),
+                    source_info: SourceInfo::new(Pos::new(1, 13), Pos::new(1, 13)),
+                },
+                newline: Whitespace {
+                    value: "\r\n".to_string(),
+                    source_info: SourceInfo::new(Pos::new(1, 13), Pos::new(2, 1)),
+                },
+                kind: MultilineStringKind::Multipart(Template::new(
+                    None,
+                    vec![TemplateElement::String {
+                        value: "--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary--\r\n".to_string(),
+                        source: "--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary--\r\n".to_source(),
+                    }],
+                    SourceInfo::new(Pos::new(2, 1), Pos::new(7, 1)),
+                )),
+            }
+        );
+    }
+
+    #[test]
     fn test_multiline_string_failed() {
         let data = [
             "```hexaaa\nline1\nline2\nline3\n```",
             "```aaa\nline1\nline2\nline3\n```",
+            "```multipartx\nline1\nline2\nline3\n```",
         ];
 
         for text in data.iter() {
