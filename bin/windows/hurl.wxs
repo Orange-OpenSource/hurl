@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Hurl" Language="1033" Version="$(var.Version)"
+           Manufacturer="Orange-OpenSource" UpgradeCode="F7B1DF7A-C2E4-4A69-B3C4-BA00A5F62F73">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Hurl is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Orange-OpenSource/hurl" />
+    <Property Id="ARPHELPLINK" Value="https://hurl.dev" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Orange-OpenSource/hurl/releases" />
+    <Icon Id="HurlIcon" SourceFile="$(var.ProjectDir)\bin\windows\logo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="HurlIcon" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="hurl">
+          <Component Id="HurlExe" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\hurl.exe" KeyPath="yes" />
+            <Environment Id="HurlPath" Name="PATH" Value="[INSTALLFOLDER]"
+                         Action="set" Part="last" Permanent="no" System="yes" />
+          </Component>
+          <Component Id="HurlfmtExe" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\hurlfmt.exe" KeyPath="yes" />
+          </Component>
+          <Component Id="IconvDll" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\iconv-2.dll" KeyPath="yes" />
+          </Component>
+          <Component Id="LibxmlDll" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\libxml2.dll" KeyPath="yes" />
+          </Component>
+          <Component Id="LibzDll" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\libz.dll" KeyPath="yes" />
+          </Component>
+          <Component Id="LibcurlDll" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\libcurl.dll" KeyPath="yes" />
+          </Component>
+          <Component Id="Nghttp2Dll" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\nghttp2.dll" KeyPath="yes" />
+          </Component>
+          <Component Id="VersionFile" Guid="*" Win64="yes">
+            <File Source="$(var.PackageDir)\version.txt" KeyPath="yes" />
+          </Component>
+          <Component Id="ReadmeFile" Guid="*" Win64="yes">
+            <File Source="$(var.ProjectDir)\README.md" KeyPath="yes" />
+          </Component>
+          <Component Id="ChangelogFile" Guid="*" Win64="yes">
+            <File Source="$(var.ProjectDir)\CHANGELOG.md" KeyPath="yes" />
+          </Component>
+          <Component Id="LicenseFile" Guid="*" Win64="yes">
+            <File Source="$(var.ProjectDir)\LICENSE" KeyPath="yes" />
+          </Component>
+          <Directory Id="CompletionsFolder" Name="completions">
+            <Component Id="HurlCompletion" Guid="*" Win64="yes">
+              <File Source="$(var.ProjectDir)\completions\_hurl.ps1" KeyPath="yes" />
+            </Component>
+            <Component Id="HurlfmtCompletion" Guid="*" Win64="yes">
+              <File Source="$(var.ProjectDir)\completions\_hurlfmt.ps1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Hurl" Title="Hurl" Level="1">
+      <ComponentRef Id="HurlExe" />
+      <ComponentRef Id="HurlfmtExe" />
+      <ComponentRef Id="IconvDll" />
+      <ComponentRef Id="LibxmlDll" />
+      <ComponentRef Id="LibzDll" />
+      <ComponentRef Id="LibcurlDll" />
+      <ComponentRef Id="Nghttp2Dll" />
+      <ComponentRef Id="VersionFile" />
+      <ComponentRef Id="ReadmeFile" />
+      <ComponentRef Id="ChangelogFile" />
+      <ComponentRef Id="LicenseFile" />
+      <ComponentRef Id="HurlCompletion" />
+      <ComponentRef Id="HurlfmtCompletion" />
+    </Feature>
+  </Product>
+</Wix>
