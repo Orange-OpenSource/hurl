@@ -109,6 +109,39 @@ body == ```xml
 
 
 
+# Multipart multiline strings have CRLF line breaks. Variables keep their value.
+POST http://localhost:8000/multilines/multipart
+Content-Type: multipart/form-data; boundary=boundary
+[Options]
+variable: note="line1\nline2"
+```multipart
+--boundary
+Content-Disposition: form-data; name="key1"
+
+value1
+--boundary
+Content-Disposition: form-data; name="note"
+
+{{note}}
+--boundary--
+```
+HTTP 200
+[Asserts]
+body == "--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nline1\nline2\r\n--boundary--\r\n"
+body == ```multipart
+--boundary
+Content-Disposition: form-data; name="key1"
+
+value1
+--boundary
+Content-Disposition: form-data; name="note"
+
+{{note}}
+--boundary--
+```
+
+
+
 POST http://localhost:8000/multilines/graphql
 ```graphql
 {
