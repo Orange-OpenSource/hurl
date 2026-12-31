@@ -429,6 +429,44 @@ jobs:
         path: |
           ./**/*.log
 
+  test-windows-arm64:
+    runs-on: windows-11-arm
+    steps:
+    - name: Set git to use LF
+      run: |
+        git config --global core.autocrlf false
+        git config --global core.eol lf
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      with:
+        persist-credentials: false
+        ref: ${{ inputs.branch }}
+    - name: Install Rust
+      run: |
+        .\bin\install_rust.ps1
+    - name: Install prerequisites
+      run: .\bin\install_prerequisites_windows.ps1
+    - name: Install Python 3.11
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 #v7.1.0
+      with:
+        python-version: '3.11'
+        architecture: arm64
+    - name: Environment
+      run: .\bin\activate_python3_venv.ps1
+    - name: Build and test
+      # mitmproxy has no win-arm64 build, so only unit tests run on this leg.
+      run: |
+        .\bin\activate_python3_venv.ps1
+        .\bin\test\test_prerequisites.ps1
+        .\bin\test\test_unit.ps1
+    - name: Archive production artifacts
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
+      if: ${{ always() }}
+      with:
+        name: tests-win-arm64-artifacts
+        path: |
+          ./**/*.log
+
   test-windows-wsl2-x64:
     runs-on: windows-latest
     steps:
