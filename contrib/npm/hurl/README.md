@@ -93,6 +93,12 @@ npm install --save-dev @orangeopensource/hurl
 This will download the appropriate Hurl binaries for your platform. `hurlmft` binary is also installed, which 
 you can use for [exporting Hurl files to JSON files](https://hurl.dev/docs/frequently-asked-questions.html#how-can-i-use-my-hurl-files-outside-hurl). 
 
+With npm >= 12, you need to approve the installation script:
+
+```
+$ npm install-scripts approve @orangeopensource/hurl
+```
+
 
 ## Usage
 
