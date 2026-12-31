@@ -32,7 +32,8 @@ pub fn eval_multiline(
     match &multiline.kind {
         MultilineStringKind::Text(value)
         | MultilineStringKind::Json(value)
-        | MultilineStringKind::Xml(value) => {
+        | MultilineStringKind::Xml(value)
+        | MultilineStringKind::Multipart(value) => {
             let s = eval_template(value, variables)?;
             Ok(s)
         }

@@ -175,12 +175,12 @@ field3: file,example.zip; application/zip
 
 [Doc](/docs/request.md#multipart-form-data)
 
-Multipart forms can also be sent with a [multiline string body]:
+Multipart forms can also be sent with a [multiline string body] with `multipart` identifier:
 
 ~~~hurl
 POST https://example.org/upload
 Content-Type: multipart/form-data; boundary="boundary"
-```
+```multipart
 --boundary
 Content-Disposition: form-data; name="key1"
 

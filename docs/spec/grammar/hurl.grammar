@@ -502,6 +502,7 @@ multiline-string-type:
   | "hex"
   | "json"
   | "xml"
+  | "multipart"
   | "graphql"
   | "raw"
 

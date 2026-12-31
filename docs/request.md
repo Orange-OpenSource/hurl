@@ -344,12 +344,14 @@ Content type can be specified or inferred based on the filename extension:
 
 By default, content type is `application/octet-stream`.
 
-As an alternative to a `[Multipart]` section, multipart forms can also be sent with a [multiline string body]:
+As an alternative to a `[Multipart]` section, multipart forms can also be sent with a [multiline string body]
+with `multipart` identifier. Multipart bodies use CRLF line breaks (see [RFC 2046, section 5.1.1]): each lone LF of a
+`multipart` multiline string is sent as CRLF.
 
 ~~~hurl
 POST https://example.org/upload
 Content-Type: multipart/form-data; boundary="boundary"
-```
+```multipart
 --boundary
 Content-Disposition: form-data; name="key1"
 
@@ -652,7 +654,7 @@ Fruit,Color
 Escapes are not processed (i.e. [Hurl Unicode literals] are not supported): `\n` is two consecutive
 chars (`\` followed by a `n`), not a single newline char.
 
-Multiline string body can use language identifier, like `json`, `xml`, `graphql` or `raw`. Depending on the language identifier,
+Multiline string body can use language identifier, like `json`, `xml`, `multipart`, `graphql` or `raw`. Depending on the language identifier,
 an additional 'Content-Type' request header is sent, and the real body (bytes sent over the wire) can be different from the 
 raw multiline text.
 
@@ -748,6 +750,7 @@ File are relative to the input Hurl file, and cannot contain implicit parent dir
 [oneline string body]: #oneline-string-body
 [body section]: #body
 [multipart/form-data on MDN]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/POST
+[RFC 2046, section 5.1.1]: https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1
 [`--file-root` option]: /docs/manual.md#file-root
 [JSON]: https://www.json.org
 [XML]: https://en.wikipedia.org/wiki/XML

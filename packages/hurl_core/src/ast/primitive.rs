@@ -46,7 +46,8 @@ impl fmt::Display for MultilineString {
         match &self.kind {
             MultilineStringKind::Text(value)
             | MultilineStringKind::Json(value)
-            | MultilineStringKind::Xml(value) => write!(f, "{value}"),
+            | MultilineStringKind::Xml(value)
+            | MultilineStringKind::Multipart(value) => write!(f, "{value}"),
             MultilineStringKind::Raw(value) => write!(f, "{value}"),
             MultilineStringKind::GraphQl(value) => write!(f, "{value}"),
         }
@@ -72,6 +73,7 @@ impl MultilineString {
             MultilineStringKind::Text(_) => "",
             MultilineStringKind::Json(_) => "json",
             MultilineStringKind::Xml(_) => "xml",
+            MultilineStringKind::Multipart(_) => "multipart",
             MultilineStringKind::Raw(_) => "raw",
             MultilineStringKind::GraphQl(_) => "graphql",
         }
@@ -81,7 +83,8 @@ impl MultilineString {
         match &self.kind {
             MultilineStringKind::Text(text)
             | MultilineStringKind::Json(text)
-            | MultilineStringKind::Xml(text) => text.clone(),
+            | MultilineStringKind::Xml(text)
+            | MultilineStringKind::Multipart(text) => text.clone(),
             MultilineStringKind::Raw(text) => text.clone(),
             MultilineStringKind::GraphQl(text) => text.value.clone(),
         }
@@ -94,6 +97,7 @@ pub enum MultilineStringKind {
     Text(Template),
     Json(Template),
     Xml(Template),
+    Multipart(Template),
     Raw(Template),
     GraphQl(GraphQl),
 }
@@ -103,7 +107,8 @@ impl ToSource for MultilineStringKind {
         match self {
             MultilineStringKind::Text(value)
             | MultilineStringKind::Json(value)
-            | MultilineStringKind::Xml(value) => value.to_source(),
+            | MultilineStringKind::Xml(value)
+            | MultilineStringKind::Multipart(value) => value.to_source(),
             MultilineStringKind::Raw(value) => value.to_source(),
             MultilineStringKind::GraphQl(value) => value.to_source(),
         }

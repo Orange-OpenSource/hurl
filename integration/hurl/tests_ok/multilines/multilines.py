@@ -44,6 +44,14 @@ def multilines_xml():
     return expected_body
 
 
+@app.route("/multilines/multipart", methods=["POST"])
+def multilines_multipart():
+    expected_body = '--boundary\r\nContent-Disposition: form-data; name="key1"\r\n\r\nvalue1\r\n--boundary\r\nContent-Disposition: form-data; name="note"\r\n\r\nline1\nline2\r\n--boundary--\r\n'
+    body_in = request.get_data().decode("utf-8")
+    assert expected_body == body_in
+    return expected_body
+
+
 @app.route("/multilines/graphql", methods=["POST"])
 def multilines_graphql():
     expected_body = r'{"query":"{\n  hero {\n    name\n    # Queries can have comments!\n    friends {\n      name\n    }\n  }\n}"}'

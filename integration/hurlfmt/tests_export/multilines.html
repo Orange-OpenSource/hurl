@@ -109,6 +109,39 @@ A beautiful ✈
 </span></span><span class="entry"><span class="request">
 
 
+<span class="comment"># Multipart multiline strings have CRLF line breaks. Variables keep their value.</span>
+<span class="method">POST</span> <span class="url">http://localhost:8000/multilines/multipart</span>
+<span class="string">Content-Type</span>: <span class="string">multipart/form-data; boundary=boundary</span>
+<span class="section-header">[Options]</span>
+<span class="string">variable</span>: note=<span class="string">"line1\nline2"</span>
+<span class="multiline">```multipart
+--boundary
+Content-Disposition: form-data; name="key1"
+
+value1
+--boundary
+Content-Disposition: form-data; name="note"
+
+{{note}}
+--boundary--
+```</span>
+</span><span class="response"><span class="version">HTTP</span> <span class="number">200</span>
+<span class="section-header">[Asserts]</span>
+<span class="query-type">body</span> <span class="predicate-type">==</span> <span class="string">"--boundary\r\nContent-Disposition: form-data; name=\"key1\"\r\n\r\nvalue1\r\n--boundary\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nline1\nline2\r\n--boundary--\r\n"</span>
+<span class="query-type">body</span> <span class="predicate-type">==</span> <span class="multiline">```multipart
+--boundary
+Content-Disposition: form-data; name="key1"
+
+value1
+--boundary
+Content-Disposition: form-data; name="note"
+
+{{note}}
+--boundary--
+```</span>
+</span></span><span class="entry"><span class="request">
+
+
 <span class="method">POST</span> <span class="url">http://localhost:8000/multilines/graphql</span>
 <span class="multiline">```graphql
 {
