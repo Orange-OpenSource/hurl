@@ -38,7 +38,7 @@ sha2 = "0.11.3"
 url = "2.5.9"
 xml = "1.4.0"
 # uuid features: lets you generate random UUIDs and use a faster (but still sufficiently random) RNG
-uuid = { version = "1.29.3", features = ["v4" , "fast-rng"] }
+uuid = { version = "1.30.0", features = ["v4" , "fast-rng"] }
 similar = "3.3.0"
 terminal_size = "0.4.4"
 
