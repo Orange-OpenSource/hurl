@@ -65,7 +65,7 @@ pub fn parse_value(s: &str, type_kind: TypeKind) -> Result<Value, CliOptionsErro
         Ok(Value::Null)
     } else if let Ok(v) = s.parse::<i64>() {
         Ok(Value::Number(Number::Integer(v)))
-    } else if s.chars().all(char::is_numeric) {
+    } else if !s.is_empty() && s.chars().all(char::is_numeric) {
         Ok(Value::Number(Number::BigInteger(s.to_string())))
     } else if let Ok(v) = s.parse::<f64>() {
         Ok(Value::Number(Number::Float(v)))
@@ -107,6 +107,10 @@ mod tests {
         assert_eq!(
             parse("id=\"123\"", TypeKind::Inferred).unwrap(),
             ("id".to_string(), Value::String("123".to_string()))
+        );
+        assert_eq!(
+            parse("empty=", TypeKind::Inferred).unwrap(),
+            ("empty".to_string(), Value::String(String::new()))
         );
         assert_eq!(
             parse("id=9223372036854775808", TypeKind::Inferred).unwrap(),
@@ -178,6 +182,10 @@ mod tests {
         assert_eq!(
             parse_value("null", TypeKind::Inferred).unwrap(),
             Value::Null
+        );
+        assert_eq!(
+            parse_value("", TypeKind::Inferred).unwrap(),
+            Value::String(String::new())
         );
     }
 
